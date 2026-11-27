@@ -1,0 +1,28 @@
+{
+  "filing_status": "single",
+  "taxpayer": {
+    "dob": "1994-08-21"
+  },
+  "w2": [
+    {
+      "employer": "Lakeview Diner LLC",
+      "box1": 31250,
+      "box2": 1480,
+      "box3": 31250,
+      "box4": 1937.5,
+      "box5": 31250,
+      "box6": 453.13,
+      "box16": 31250,
+      "box17": 959.38,
+      "box18": 31250,
+      "box19": 515.63,
+      "lst_withheld": 52
+    }
+  ],
+  "f1099int": [
+    {
+      "payer": "Erie Community Credit Union",
+      "box1": 42
+    }
+  ]
+}
