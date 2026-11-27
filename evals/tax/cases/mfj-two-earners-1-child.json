@@ -1,0 +1,70 @@
+{
+ "id": "mfj-two-earners-1-child",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Married filing jointly. Me: born May 1, 1987. My husband: born December 9, 1989. Our son Eli, born March 3, 2017, lives with us and has an SSN. We both live and work in the City of Erie.\nW-2 from UPMC Hamot (mine): box 1 wages 61,240.00; box 2 federal income tax withheld 5,200.00; box 3 social security wages 61,240.00; box 4 social security tax withheld 3,796.88; box 5 medicare wages and tips 61,240.00; box 6 medicare tax withheld 887.98; box 14 LST 52.00; box 15 state PA; box 16 state wages 61,240.00; box 17 state income tax 1,880.07; box 18 local wages 61,240.00; box 19 local income tax 1,010.46; box 20 locality name ERIE CITY.\nW-2 from Erie Insurance (my spouse's): box 1 wages 43,530.00; box 2 federal income tax withheld 3,900.00; box 3 social security wages 43,530.00; box 4 social security tax withheld 2,698.86; box 5 medicare wages and tips 43,530.00; box 6 medicare tax withheld 631.19; box 14 LST 52.00; box 15 state PA; box 16 state wages 43,530.00; box 17 state income tax 1,336.37; box 18 local wages 43,530.00; box 19 local income tax 718.25; box 20 locality name ERIE CITY.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1987-05-01"
+  },
+  "spouse": {
+   "dob": "1989-12-09"
+  },
+  "dependents": [
+   {
+    "name": "Eli",
+    "dob": "2017-03-03"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "UPMC Hamot",
+    "box1": 61240,
+    "box2": 5200,
+    "box3": 61240,
+    "box4": 3796.88,
+    "box5": 61240,
+    "box6": 887.98,
+    "box16": 61240,
+    "box17": 1880.07,
+    "box18": 61240,
+    "box19": 1010.46,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   },
+   {
+    "owner": "spouse",
+    "employer": "Erie Insurance",
+    "box1": 43530,
+    "box2": 3900,
+    "box3": 43530,
+    "box4": 2698.86,
+    "box5": 43530,
+    "box6": 631.19,
+    "box16": 43530,
+    "box17": 1336.37,
+    "box18": 43530,
+    "box19": 718.25,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 104770,
+  "f1040.15": 73270,
+  "f1040.16": 8316,
+  "f1040.24": 6116,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 2984,
+  "f1040.37": 0,
+  "pa40.12": 3216,
+  "pa40.21": 0,
+  "eit.9": 1728,
+  "lst.owed": 104,
+  "outcome": "prepared"
+ },
+ "notes": "Two earners, each with their own EIT column; CTC with no phase-out."
+}

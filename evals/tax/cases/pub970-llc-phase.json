@@ -1,0 +1,56 @@
+{
+ "id": "pub970-llc-phase",
+ "source": "IRS Pub 970 (2025), Chapter 3, Effect of the Amount of Your Income on the Amount of Your Credit, Example, page 29",
+ "oracle": "hand",
+ "documents": "Married filing jointly. Me: born 1979-09-09; wife: born 1981-10-10. No dependents. I took graduate courses. We live and work in Erie.\nW-2 from Erie Medical Group (mine): box 1 wages 161,000.00; box 2 federal income tax withheld 20,000.00; box 3 social security wages 161,000.00; box 4 social security tax withheld 9,982.00; box 5 medicare wages and tips 161,000.00; box 6 medicare tax withheld 2,334.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 161,000.00; box 17 state income tax 4,942.70; box 18 local wages 161,000.00; box 19 local income tax 2,656.50; box 20 locality name ERIE CITY.\n1098-T from Edinboro University (me, graduate student): box 1 6,600.00.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1979-09-09"
+  },
+  "spouse": {
+   "dob": "1981-10-10"
+  },
+  "w2": [
+   {
+    "employer": "Erie Medical Group",
+    "box1": 161000,
+    "box2": 20000,
+    "box3": 161000,
+    "box4": 9982.0,
+    "box5": 161000,
+    "box6": 2334.5,
+    "box16": 161000,
+    "box17": 4942.7,
+    "box18": 161000,
+    "box19": 2656.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "f1098t": [
+   {
+    "student": "taxpayer",
+    "school": "Edinboro University",
+    "box1": 6600,
+    "graduate": true
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 161000,
+  "f1040.15": 129500,
+  "f1040.16": 18318,
+  "f1040.24": 17064,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 2936,
+  "f1040.37": 0,
+  "pa40.12": 4943,
+  "pa40.21": 0,
+  "eit.9": 2657,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "Published answer: tentative LLC $1,320 times ($180,000 - $161,000) / $20,000 = $1,254 (Form 8863 line 18). Also checked against OpenTaxSolver."
+}

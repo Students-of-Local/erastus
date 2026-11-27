@@ -1,0 +1,51 @@
+{
+ "id": "pub970-sli-ex1",
+ "source": "IRS Pub 970 (2025), Chapter 4, Student Loan Interest Deduction, Example 1, page 34",
+ "oracle": "hand",
+ "documents": "Married filing jointly. Me: born 1988-08-08; husband: born 1987-07-07. No dependents. We live and work in Erie.\nW-2 from Erie Engineering Group (mine): box 1 wages 185,000.00; box 2 federal income tax withheld 26,000.00; box 3 social security wages 176,100.00; box 4 social security tax withheld 10,918.20; box 5 medicare wages and tips 185,000.00; box 6 medicare tax withheld 2,682.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 185,000.00; box 17 state income tax 5,679.50; box 18 local wages 185,000.00; box 19 local income tax 3,052.50; box 20 locality name ERIE CITY.\n1098-E: box 1 student loan interest 800.00.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1988-08-08"
+  },
+  "spouse": {
+   "dob": "1987-07-07"
+  },
+  "w2": [
+   {
+    "employer": "Erie Engineering Group",
+    "box1": 185000,
+    "box2": 26000,
+    "box3": 176100,
+    "box4": 10918.2,
+    "box5": 185000,
+    "box6": 2682.5,
+    "box16": 185000,
+    "box17": 5679.5,
+    "box18": 185000,
+    "box19": 3052.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "deductions": {
+   "student_loan_interest": 800
+  }
+ },
+ "expected": {
+  "f1040.11a": 184600,
+  "f1040.15": 153100,
+  "f1040.16": 23510,
+  "f1040.24": 23510,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 2490,
+  "f1040.37": 0,
+  "pa40.12": 5680,
+  "pa40.21": 0,
+  "eit.9": 3053,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Published answer: $800 reduced by $800 x ($185,000 - $170,000) / $30,000 = $400, deduction $400 (Schedule 1 line 21). Also checked against OpenTaxSolver."
+}

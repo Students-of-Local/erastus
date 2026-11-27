@@ -1,0 +1,54 @@
+{
+ "id": "aotc-first-year",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born April 18, 1994. Nobody can claim me. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Mercyhurst Bookstore (mine): box 1 wages 34,120.00; box 2 federal income tax withheld 2,100.00; box 3 social security wages 34,120.00; box 4 social security tax withheld 2,115.44; box 5 medicare wages and tips 34,120.00; box 6 medicare tax withheld 494.74; box 14 LST 52.00; box 15 state PA; box 16 state wages 34,120.00; box 17 state income tax 1,047.48; box 18 local wages 34,120.00; box 19 local income tax 562.98; box 20 locality name ERIE CITY.\n1098-T from Erie County Community College (me as the student): box 1 payments received for qualified tuition 6,200.00; box 5 scholarships or grants 1,500.00; box 8 at least half-time checked. It's my first year of college; I've never claimed an education credit and have no drug felony.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1994-04-18"
+  },
+  "w2": [
+   {
+    "employer": "Mercyhurst Bookstore",
+    "box1": 34120,
+    "box2": 2100,
+    "box3": 34120,
+    "box4": 2115.44,
+    "box5": 34120,
+    "box6": 494.74,
+    "box16": 34120,
+    "box17": 1047.48,
+    "box18": 34120,
+    "box19": 562.98,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "f1098t": [
+   {
+    "student": "taxpayer",
+    "school": "Erie County Community College",
+    "box1": 6200,
+    "box5": 1500,
+    "half_time": true
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 34120,
+  "f1040.15": 18370,
+  "f1040.16": 1967,
+  "f1040.24": 467,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 2633,
+  "f1040.37": 0,
+  "pa40.12": 1047,
+  "pa40.21": 0,
+  "eit.9": 563,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "AOTC $2,500 on $4,700 net expenses; 40 percent ($1,000) refundable on line 29."
+}

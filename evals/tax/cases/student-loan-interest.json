@@ -1,0 +1,48 @@
+{
+ "id": "student-loan-interest",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born July 7, 1995, no dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Technology Partners (mine): box 1 wages 71,400.00; box 2 federal income tax withheld 7,600.00; box 3 social security wages 71,400.00; box 4 social security tax withheld 4,426.80; box 5 medicare wages and tips 71,400.00; box 6 medicare tax withheld 1,035.30; box 14 LST 52.00; box 15 state PA; box 16 state wages 71,400.00; box 17 state income tax 2,191.98; box 18 local wages 71,400.00; box 19 local income tax 1,178.10; box 20 locality name ERIE CITY.\n1098-E from Nelnet: box 1 student loan interest received by lender 1,960.00.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1995-07-07"
+  },
+  "w2": [
+   {
+    "employer": "Erie Technology Partners",
+    "box1": 71400,
+    "box2": 7600,
+    "box3": 71400,
+    "box4": 4426.8,
+    "box5": 71400,
+    "box6": 1035.3,
+    "box16": 71400,
+    "box17": 2191.98,
+    "box18": 71400,
+    "box19": 1178.1,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "deductions": {
+   "student_loan_interest": 1960
+  }
+ },
+ "expected": {
+  "f1040.11a": 69440,
+  "f1040.15": 53690,
+  "f1040.16": 6723,
+  "f1040.24": 6723,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 877,
+  "f1040.37": 0,
+  "pa40.12": 2192,
+  "pa40.21": 0,
+  "eit.9": 1178,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "Student loan interest deduction in full; modified AGI under $85,000."
+}

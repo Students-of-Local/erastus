@@ -1,0 +1,53 @@
+{
+ "id": "schedc-loss-with-wages",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born January 27, 1982, no dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Coke Works (mine): box 1 wages 45,620.00; box 2 federal income tax withheld 3,500.00; box 3 social security wages 45,620.00; box 4 social security tax withheld 2,828.44; box 5 medicare wages and tips 45,620.00; box 6 medicare tax withheld 661.49; box 14 LST 52.00; box 15 state PA; box 16 state wages 45,620.00; box 17 state income tax 1,400.53; box 18 local wages 45,620.00; box 19 local income tax 752.73; box 20 locality name ERIE CITY.\nI started selling handmade furniture on the side in 2025. Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00. All money I put in is at risk and I run it to make a profit.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1982-01-27"
+  },
+  "w2": [
+   {
+    "employer": "Erie Coke Works",
+    "box1": 45620,
+    "box2": 3500,
+    "box3": 45620,
+    "box4": 2828.44,
+    "box5": 45620,
+    "box6": 661.49,
+    "box16": 45620,
+    "box17": 1400.53,
+    "box18": 45620,
+    "box19": 752.73,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "businesses": [
+   {
+    "name": "Furniture",
+    "gross_receipts": 2400,
+    "supplies": 3900,
+    "advertising": 400
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 43720,
+  "f1040.15": 27970,
+  "f1040.16": 3119,
+  "f1040.24": 3119,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 381,
+  "f1040.37": 0,
+  "pa40.12": 1401,
+  "pa40.21": 0,
+  "eit.9": 753,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Federal loss offsets wages; PA line 4 loss does not reduce line 9; local EIT line 6 loss does not reduce wages."
+}

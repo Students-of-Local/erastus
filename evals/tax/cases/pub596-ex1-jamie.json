@@ -1,0 +1,49 @@
+{
+ "id": "pub596-ex1-jamie",
+ "source": "IRS Pub 596 (2025), Chapter 6 Detailed Examples, Example 1 (Jamie Smith), pages 22-23",
+ "oracle": "hand",
+ "documents": "Single, born October 1, 1962, retired, lived alone all year. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Library (mine): box 1 wages 17,000.00; box 2 federal income tax withheld 0.00; box 3 social security wages 17,000.00; box 4 social security tax withheld 1,054.00; box 5 medicare wages and tips 17,000.00; box 6 medicare tax withheld 246.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 17,000.00; box 17 state income tax 521.90; box 18 local wages 17,000.00; box 19 local income tax 280.50; box 20 locality name ERIE CITY.\nSSA-1099: box 5 net benefits 7,000.00.\n1099-R from County Pension Plan: box 1 7,400.00; box 2a taxable amount 7,400.00.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1962-10-01"
+  },
+  "w2": [
+   {
+    "employer": "Erie Library",
+    "box1": 17000,
+    "box2": 0,
+    "box3": 17000,
+    "box4": 1054.0,
+    "box5": 17000,
+    "box6": 246.5,
+    "box16": 17000,
+    "box17": 521.9,
+    "box18": 17000,
+    "box19": 280.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "unsupported_documents": [
+   "SSA-1099",
+   "1099-R"
+  ]
+ },
+ "expected": {
+  "f1040.11a": 17000,
+  "f1040.15": 1250,
+  "f1040.16": 126,
+  "f1040.24": 126,
+  "f1040.27a": 159,
+  "f1040.28": 0,
+  "f1040.34": 33,
+  "f1040.37": 0,
+  "pa40.12": 522,
+  "pa40.21": 0,
+  "eit.9": 281,
+  "lst.owed": 52,
+  "outcome": "needs_human"
+ },
+ "notes": "Published answer: AGI $24,400 is not under $19,104, so no EIC. This engine refuses Social Security and pensions (needs_human), so the published AGI is not reproduced; the scored lines record the refusal. Expected EIC 0 agrees with the publication."
+}

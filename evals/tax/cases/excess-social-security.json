@@ -1,0 +1,60 @@
+{
+ "id": "excess-social-security",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born April 1, 1981, no dependents. I changed jobs mid-year; both jobs were in Erie and I live in Erie.\nW-2 from Erie Tool Works (mine): box 1 wages 100,000.00; box 2 federal income tax withheld 14,000.00; box 3 social security wages 100,000.00; box 4 social security tax withheld 6,200.00; box 5 medicare wages and tips 100,000.00; box 6 medicare tax withheld 1,450.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 100,000.00; box 17 state income tax 3,070.00; box 18 local wages 100,000.00; box 19 local income tax 1,650.00; box 20 locality name ERIE CITY.\nW-2 from Lakeshore Consulting (mine): box 1 wages 90,000.00; box 2 federal income tax withheld 13,000.00; box 3 social security wages 90,000.00; box 4 social security tax withheld 5,580.00; box 5 medicare wages and tips 90,000.00; box 6 medicare tax withheld 1,305.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 90,000.00; box 17 state income tax 2,763.00; box 18 local wages 90,000.00; box 19 local income tax 1,485.00; box 20 locality name ERIE CITY.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1981-04-01"
+  },
+  "w2": [
+   {
+    "employer": "Erie Tool Works",
+    "box1": 100000,
+    "box2": 14000,
+    "box3": 100000,
+    "box4": 6200.0,
+    "box5": 100000,
+    "box6": 1450.0,
+    "box16": 100000,
+    "box17": 3070.0,
+    "box18": 100000,
+    "box19": 1650.0,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   },
+   {
+    "employer": "Lakeshore Consulting",
+    "box1": 90000,
+    "box2": 13000,
+    "box3": 90000,
+    "box4": 5580.0,
+    "box5": 90000,
+    "box6": 1305.0,
+    "box16": 90000,
+    "box17": 2763.0,
+    "box18": 90000,
+    "box19": 1485.0,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 190000,
+  "f1040.15": 174250,
+  "f1040.16": 34667,
+  "f1040.24": 34667,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 0,
+  "f1040.37": 6805,
+  "pa40.12": 5833,
+  "pa40.21": 0,
+  "eit.9": 3135,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Two employers withheld $11,780 of Social Security tax; the 2025 maximum is $10,918.20, so $862 goes on Schedule 3 line 11. LST: $52 withheld by each employer, $52 owed in all; the engine flags the second job."
+}

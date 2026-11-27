@@ -1,0 +1,69 @@
+{
+ "id": "itemized-mfj-salt",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Married filing jointly. Me: born June 30, 1980. Wife: born February 14, 1982. No dependents. We own our home in the City of Erie and both work in Erie.\nW-2 from Lord Corporation (mine): box 1 wages 95,000.00; box 2 federal income tax withheld 9,800.00; box 3 social security wages 95,000.00; box 4 social security tax withheld 5,890.00; box 5 medicare wages and tips 95,000.00; box 6 medicare tax withheld 1,377.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 95,000.00; box 17 state income tax 2,916.50; box 18 local wages 95,000.00; box 19 local income tax 1,567.50; box 20 locality name ERIE CITY.\nW-2 from Erie Bank (my spouse's): box 1 wages 55,000.00; box 2 federal income tax withheld 5,100.00; box 3 social security wages 55,000.00; box 4 social security tax withheld 3,410.00; box 5 medicare wages and tips 55,000.00; box 6 medicare tax withheld 797.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 55,000.00; box 17 state income tax 1,688.50; box 18 local wages 55,000.00; box 19 local income tax 907.50; box 20 locality name ERIE CITY.\n1098 mortgage interest statement: box 1 mortgage interest 18,200.00. Our 2025 property tax bills (county, city and school) total 6,400.00. We gave 3,100.00 by check to our church.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1980-06-30"
+  },
+  "spouse": {
+   "dob": "1982-02-14"
+  },
+  "w2": [
+   {
+    "employer": "Lord Corporation",
+    "box1": 95000,
+    "box2": 9800,
+    "box3": 95000,
+    "box4": 5890.0,
+    "box5": 95000,
+    "box6": 1377.5,
+    "box16": 95000,
+    "box17": 2916.5,
+    "box18": 95000,
+    "box19": 1567.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   },
+   {
+    "owner": "spouse",
+    "employer": "Erie Bank",
+    "box1": 55000,
+    "box2": 5100,
+    "box3": 55000,
+    "box4": 3410.0,
+    "box5": 55000,
+    "box6": 797.5,
+    "box16": 55000,
+    "box17": 1688.5,
+    "box18": 55000,
+    "box19": 907.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "deductions": {
+   "mortgage_interest": 18200,
+   "real_estate_tax": 6400,
+   "charity_cash": 3100
+  }
+ },
+ "expected": {
+  "f1040.11a": 150000,
+  "f1040.15": 115220,
+  "f1040.16": 15176,
+  "f1040.24": 15176,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 0,
+  "f1040.37": 276,
+  "pa40.12": 4605,
+  "pa40.21": 0,
+  "eit.9": 2476,
+  "lst.owed": 104,
+  "outcome": "prepared"
+ },
+ "notes": "Schedule A beats the $31,500 standard deduction. SALT = PA and local withholding plus property tax, under the $40,000 cap."
+}

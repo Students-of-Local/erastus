@@ -70,6 +70,9 @@ url = "https://www.irs.gov/pub/irs-prior/p970--2025.pdf"
 [sources.f1098t]
 title = "Form 1098-T and instructions (2025)"
 url = "https://www.irs.gov/pub/irs-prior/f1098t--2025.pdf"
+[sources.iw2w3]
+title = "2025 General Instructions for Forms W-2 and W-3"
+url = "https://www.irs.gov/pub/irs-pdf/iw2w3.pdf"
 [sources.p4491]
 title = "Publication 4491 VITA/TCE Training Guide (Rev. 10-2025, 2025 returns)"
 url = "https://www.irs.gov/pub/irs-access/p4491_accessible.pdf"
@@ -210,3 +213,8 @@ addl_medicare = { single = 200000, hoh = 200000, mfj = 250000, qss = 250000, mfs
 amt_exemption = { single = 88100, hoh = 88100, mfj = 137000, qss = 137000, mfs = 68500 }
 src = "i1040"
 at = "Schedule 2 lines 11-12 (Forms 8959 and 8960 thresholds); Form 6251 line 5 exemption amounts; Line 16 'Who must file Form 6251' worksheet"
+
+[w2_medicare]
+rate = "0.0145"
+src = "iw2w3"
+at = "Additional Medicare Tax: in addition to withholding Medicare tax at 1.45%, an employer withholds 0.9% Additional Medicare Tax on wages over $200,000; i1040 Line 25c: include the Form 8959 line 24 amount"

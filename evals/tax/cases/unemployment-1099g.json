@@ -1,0 +1,52 @@
+{
+ "id": "unemployment-1099g",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born November 11, 1992, no dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Plastics (mine): box 1 wages 18,500.00; box 2 federal income tax withheld 900.00; box 3 social security wages 18,500.00; box 4 social security tax withheld 1,147.00; box 5 medicare wages and tips 18,500.00; box 6 medicare tax withheld 268.25; box 14 LST 52.00; box 15 state PA; box 16 state wages 18,500.00; box 17 state income tax 567.95; box 18 local wages 18,500.00; box 19 local income tax 305.25; box 20 locality name ERIE CITY.\n1099-G from PA Department of Labor and Industry: box 1 unemployment compensation 4,230.00; box 4 federal income tax withheld 423.00. Box 2 is blank.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1992-11-11"
+  },
+  "w2": [
+   {
+    "employer": "Erie Plastics",
+    "box1": 18500,
+    "box2": 900,
+    "box3": 18500,
+    "box4": 1147.0,
+    "box5": 18500,
+    "box6": 268.25,
+    "box16": 18500,
+    "box17": 567.95,
+    "box18": 18500,
+    "box19": 305.25,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "f1099g": [
+   {
+    "payer": "PA Department of Labor and Industry",
+    "box1": 4230,
+    "box4": 423
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 22730,
+  "f1040.15": 6980,
+  "f1040.16": 698,
+  "f1040.24": 698,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 625,
+  "f1040.37": 0,
+  "pa40.12": 568,
+  "pa40.21": 0,
+  "eit.9": 305,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Unemployment is federally taxable (Schedule 1 line 7) and not PA taxable; Schedule SP review flag asks about other eligibility income."
+}

@@ -1,0 +1,54 @@
+{
+ "id": "untocaesar-mfj-seniors",
+ "source": "UntoCaesar tests/golden/2025/mfj-seniors",
+ "oracle": "untocaesar",
+ "documents": "Filing status mfj. Me: born March 1, 1958.\nSpouse: born November 11, 1959.\nI live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Summit Engineering (mine): box 1 wages 160,000.00; box 2 federal income tax withheld 18,000.00; box 3 social security wages 160,000.00; box 4 social security tax 9,920.00; box 5 medicare wages 160,000.00; box 6 medicare tax 2,320.00; box 14 LST 52.00; box 15 PA; box 16 state wages 160,000.00; box 17 state income tax 4,912.00; box 18 local wages 160,000.00; box 19 local income tax 2,640.00; box 20 ERIE CITY.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1958-03-01",
+   "blind": false,
+   "can_be_claimed": false
+  },
+  "spouse": {
+   "dob": "1959-11-11",
+   "blind": false,
+   "can_be_claimed": false
+  },
+  "w2": [
+   {
+    "owner": "taxpayer",
+    "employer": "Summit Engineering",
+    "box1": 160000,
+    "box2": 18000,
+    "box3": 160000,
+    "box4": 9920,
+    "box5": 160000,
+    "box6": 2320,
+    "box7": 0,
+    "statutory_employee": false,
+    "box16": 160000,
+    "box17": 4912.0,
+    "box18": 160000,
+    "box19": 2640.0,
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 160000,
+  "f1040.15": 114500,
+  "f1040.16": 15018,
+  "f1040.24": 15018,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 2982,
+  "f1040.37": 0,
+  "pa40.12": 4912,
+  "pa40.21": 0,
+  "eit.9": 2640,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "UntoCaesar golden case mfj-seniors (cross-checked against OpenTaxSolver): both 65+, Schedule 1-A phase-down, Tax Computation Worksheet. PA and local boxes were added (box 16 = box 1, box 17 at 3.07 percent, box 19 at 1.65 percent)."
+}

@@ -1,0 +1,45 @@
+{
+ "id": "senior-single",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born June 1, 1958. I still work part time. No dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Zoo (mine): box 1 wages 38,230.00; box 2 federal income tax withheld 2,600.00; box 3 social security wages 38,230.00; box 4 social security tax withheld 2,370.26; box 5 medicare wages and tips 38,230.00; box 6 medicare tax withheld 554.34; box 14 LST 52.00; box 15 state PA; box 16 state wages 38,230.00; box 17 state income tax 1,173.66; box 18 local wages 38,230.00; box 19 local income tax 630.80; box 20 locality name ERIE CITY.\nNo Social Security yet and no pension.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1958-06-01"
+  },
+  "w2": [
+   {
+    "employer": "Erie Zoo",
+    "box1": 38230,
+    "box2": 2600,
+    "box3": 38230,
+    "box4": 2370.26,
+    "box5": 38230,
+    "box6": 554.34,
+    "box16": 38230,
+    "box17": 1173.66,
+    "box18": 38230,
+    "box19": 630.8,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 38230,
+  "f1040.15": 14480,
+  "f1040.16": 1499,
+  "f1040.24": 1499,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 1101,
+  "f1040.37": 0,
+  "pa40.12": 1174,
+  "pa40.21": 0,
+  "eit.9": 631,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "65 or older: standard deduction $17,750 and Schedule 1-A senior deduction $6,000 (line 13b)."
+}

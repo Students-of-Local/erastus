@@ -1,0 +1,59 @@
+{
+ "id": "hoh-3-children-part-iib",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm unmarried, head of household, born April 4, 1985. Three kids live with me all year and all have SSNs: Ava born June 6, 2012, Ben born October 10, 2015, Cy born December 12, 2020. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Peach Street Grocers (mine): box 1 wages 22,060.00; box 2 federal income tax withheld 0.00; box 3 social security wages 22,060.00; box 4 social security tax withheld 1,367.72; box 5 medicare wages and tips 22,060.00; box 6 medicare tax withheld 319.87; box 14 LST 52.00; box 15 state PA; box 16 state wages 22,060.00; box 17 state income tax 677.24; box 18 local wages 22,060.00; box 19 local income tax 363.99; box 20 locality name ERIE CITY.\nNo federal tax was withheld.",
+ "facts": {
+  "filing_status": "hoh",
+  "taxpayer": {
+   "dob": "1985-04-04"
+  },
+  "dependents": [
+   {
+    "name": "Ava",
+    "dob": "2012-06-06"
+   },
+   {
+    "name": "Ben",
+    "dob": "2015-10-10"
+   },
+   {
+    "name": "Cy",
+    "dob": "2020-12-12"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "Peach Street Grocers",
+    "box1": 22060,
+    "box2": 0,
+    "box3": 22060,
+    "box4": 1367.72,
+    "box5": 22060,
+    "box6": 319.87,
+    "box16": 22060,
+    "box17": 677.24,
+    "box18": 22060,
+    "box19": 363.99,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 22060,
+  "f1040.15": 0,
+  "f1040.16": 0,
+  "f1040.24": 0,
+  "f1040.27a": 8046,
+  "f1040.28": 2934,
+  "f1040.34": 10980,
+  "f1040.37": 0,
+  "pa40.12": 677,
+  "pa40.21": 677,
+  "eit.9": 364,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Three children: Schedule 8812 Part II-B is computed (line 20 under line 17), but the EIC on line 24 makes line 25 zero, so line 27 comes from line 20. PA SP 100 percent (three dependents, under $35,000)."
+}

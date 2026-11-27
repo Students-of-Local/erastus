@@ -1,0 +1,67 @@
+{
+ "id": "mfj-3-children-part-iib-binds",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "We're married filing jointly. I was born January 15, 1984; my wife was born March 22, 1986. Our three children live with us all year, all with SSNs: Nora born February 2, 2011, Owen born April 4, 2014, Pia born August 8, 2018. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Harbor Marina (mine): box 1 wages 4,000.00; box 2 federal income tax withheld 0.00; box 3 social security wages 4,000.00; box 4 social security tax withheld 248.00; box 5 medicare wages and tips 4,000.00; box 6 medicare tax withheld 58.00; box 15 state PA; box 16 state wages 4,000.00; box 17 state income tax 122.80; box 18 local wages 4,000.00; box 19 local income tax 66.00; box 20 locality name ERIE CITY.\n1099-INT from Keystone Savings Bank: box 1 interest income 13,000.00. (a CD we cashed in).",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1984-01-15"
+  },
+  "spouse": {
+   "dob": "1986-03-22"
+  },
+  "dependents": [
+   {
+    "name": "Nora",
+    "dob": "2011-02-02"
+   },
+   {
+    "name": "Owen",
+    "dob": "2014-04-04"
+   },
+   {
+    "name": "Pia",
+    "dob": "2018-08-08"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "Harbor Marina",
+    "box1": 4000,
+    "box2": 0,
+    "box3": 4000,
+    "box4": 248.0,
+    "box5": 4000,
+    "box6": 58.0,
+    "box16": 4000,
+    "box17": 122.8,
+    "box18": 4000,
+    "box19": 66.0,
+    "box20": "ERIE CITY"
+   }
+  ],
+  "f1099int": [
+   {
+    "payer": "Keystone Savings Bank",
+    "box1": 13000
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 17000,
+  "f1040.15": 0,
+  "f1040.16": 0,
+  "f1040.24": 0,
+  "f1040.27a": 0,
+  "f1040.28": 306,
+  "f1040.34": 306,
+  "f1040.37": 0,
+  "pa40.12": 522,
+  "pa40.21": 522,
+  "eit.9": 66,
+  "lst.owed": 5,
+  "outcome": "prepared"
+ },
+ "notes": "Investment income over $11,950 rules out the EIC, so Schedule 8812 line 25 (Social Security and Medicare withheld) beats line 20 and sets the ACTC. Interest over $1,500 needs Schedule B. Earned income under $12,000 for the LST."
+}

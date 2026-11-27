@@ -1,0 +1,67 @@
+{
+ "id": "untocaesar-hoh-blind-two-dependents",
+ "source": "UntoCaesar tests/golden/2025/hoh-blind-two-dependents",
+ "oracle": "untocaesar",
+ "documents": "Filing status hoh. Me: born June 15, 1985, legally blind.\nDependent Cal, my son, born March 3, 2014, lived with me 12 months, has an SSN.\nDependent Dora, my mother, born May 5, 1960, lived with me 12 months, has an SSN.\nI live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Riverside Clinic (mine): box 1 wages 58,000.00; box 2 federal income tax withheld 4,100.00; box 3 social security wages 58,000.00; box 4 social security tax 3,596.00; box 5 medicare wages 58,000.00; box 6 medicare tax 841.00; box 14 LST 52.00; box 15 PA; box 16 state wages 58,000.00; box 17 state income tax 1,780.60; box 18 local wages 58,000.00; box 19 local income tax 957.00; box 20 ERIE CITY.",
+ "facts": {
+  "filing_status": "hoh",
+  "taxpayer": {
+   "dob": "1985-06-15",
+   "blind": true,
+   "can_be_claimed": false
+  },
+  "dependents": [
+   {
+    "name": "Cal",
+    "dob": "2014-03-03",
+    "relationship": "son",
+    "months_lived": 12,
+    "ssn_valid": true,
+    "kind": "qualifying_child"
+   },
+   {
+    "name": "Dora",
+    "dob": "1960-05-05",
+    "relationship": "mother",
+    "months_lived": 12,
+    "ssn_valid": true,
+    "kind": "qualifying_relative"
+   }
+  ],
+  "w2": [
+   {
+    "owner": "taxpayer",
+    "employer": "Riverside Clinic",
+    "box1": 58000,
+    "box2": 4100,
+    "box3": 58000,
+    "box4": 3596,
+    "box5": 58000,
+    "box6": 841,
+    "box7": 0,
+    "statutory_employee": false,
+    "box16": 58000,
+    "box17": 1780.6,
+    "box18": 58000,
+    "box19": 957.0,
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 58000,
+  "f1040.15": 32375,
+  "f1040.16": 3545,
+  "f1040.24": 845,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 3255,
+  "f1040.37": 0,
+  "pa40.12": 1781,
+  "pa40.21": 0,
+  "eit.9": 957,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "UntoCaesar golden case hoh-blind-two-dependents: blind HOH, one CTC child and a dependent mother ($500 credit for other dependents). PA and local boxes were added (box 16 = box 1, box 17 at 3.07 percent, box 19 at 1.65 percent)."
+}

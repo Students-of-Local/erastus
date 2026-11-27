@@ -1,0 +1,52 @@
+{
+ "id": "pa-sp-100",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm a single mom, head of household, born October 3, 1996. My son Jace, born July 1, 2020, lives with me and has an SSN. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Presque Isle Downs (mine): box 1 wages 15,500.00; box 2 federal income tax withheld 0.00; box 3 social security wages 15,500.00; box 4 social security tax withheld 961.00; box 5 medicare wages and tips 15,500.00; box 6 medicare tax withheld 224.75; box 14 LST 52.00; box 15 state PA; box 16 state wages 15,500.00; box 17 state income tax 475.85; box 18 local wages 15,500.00; box 19 local income tax 255.75; box 20 locality name ERIE CITY.\nI have no other income: no child support, no gifts, no benefits.",
+ "facts": {
+  "filing_status": "hoh",
+  "taxpayer": {
+   "dob": "1996-10-03"
+  },
+  "dependents": [
+   {
+    "name": "Jace",
+    "dob": "2020-07-01",
+    "relationship": "son"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "Presque Isle Downs",
+    "box1": 15500,
+    "box2": 0,
+    "box3": 15500,
+    "box4": 961.0,
+    "box5": 15500,
+    "box6": 224.75,
+    "box16": 15500,
+    "box17": 475.85,
+    "box18": 15500,
+    "box19": 255.75,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 15500,
+  "f1040.15": 0,
+  "f1040.16": 0,
+  "f1040.24": 0,
+  "f1040.27a": 4328,
+  "f1040.28": 1700,
+  "f1040.34": 6028,
+  "f1040.37": 0,
+  "pa40.12": 476,
+  "pa40.21": 476,
+  "eit.9": 256,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "PA Schedule SP: eligibility income $15,500 with one dependent is under $16,000, so 100 percent forgiveness."
+}

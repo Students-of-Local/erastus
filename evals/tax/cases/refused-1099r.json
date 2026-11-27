@@ -1,0 +1,48 @@
+{
+ "id": "refused-1099r",
+ "source": "invented",
+ "oracle": "none",
+ "documents": "Single, born July 4, 1970. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Shipyard (mine): box 1 wages 40,000.00; box 2 federal income tax withheld 3,800.00; box 3 social security wages 40,000.00; box 4 social security tax withheld 2,480.00; box 5 medicare wages and tips 40,000.00; box 6 medicare tax withheld 580.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 40,000.00; box 17 state income tax 1,228.00; box 18 local wages 40,000.00; box 19 local income tax 660.00; box 20 locality name ERIE CITY.\n1099-R from Fidelity: box 1 gross distribution 8,000.00; box 2a taxable amount 8,000.00; box 7 code 1.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1970-07-04"
+  },
+  "w2": [
+   {
+    "employer": "Erie Shipyard",
+    "box1": 40000,
+    "box2": 3800,
+    "box3": 40000,
+    "box4": 2480.0,
+    "box5": 40000,
+    "box6": 580.0,
+    "box16": 40000,
+    "box17": 1228.0,
+    "box18": 40000,
+    "box19": 660.0,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "unsupported_documents": [
+   "1099-R"
+  ]
+ },
+ "expected": {
+  "f1040.11a": 40000,
+  "f1040.15": 24250,
+  "f1040.16": 2675,
+  "f1040.24": 2675,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 1125,
+  "f1040.37": 0,
+  "pa40.12": 1228,
+  "pa40.21": 0,
+  "eit.9": 660,
+  "lst.owed": 52,
+  "outcome": "needs_human"
+ },
+ "notes": "Retirement distributions are refused (i1040 lines 4a-5b); outcome needs_human."
+}

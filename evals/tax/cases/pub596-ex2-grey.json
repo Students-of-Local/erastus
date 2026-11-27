@@ -1,0 +1,80 @@
+{
+ "id": "pub596-ex2-grey",
+ "source": "IRS Pub 596 (2025), Chapter 6 Detailed Examples, Example 2 (Cameron and Jordan Grey), pages 23",
+ "oracle": "hand",
+ "documents": "Married filing jointly. I was born in 1990 (May 10, 1990) and my spouse in 1991 (June 11, 1991). Our two children, ages 10 and 8 (born March 1, 2015 and April 2, 2017), lived with us all year and have SSNs. We live and work in Erie.\nW-2 from Erie Bakery (mine): box 1 wages 15,000.00; box 2 federal income tax withheld 0.00; box 3 social security wages 15,000.00; box 4 social security tax withheld 930.00; box 5 medicare wages and tips 15,000.00; box 6 medicare tax withheld 217.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 15,000.00; box 17 state income tax 460.50; box 18 local wages 15,000.00; box 19 local income tax 247.50; box 20 locality name ERIE CITY.\nW-2 from Erie Laundry (my spouse's): box 1 wages 18,030.00; box 2 federal income tax withheld 0.00; box 3 social security wages 18,030.00; box 4 social security tax withheld 1,117.86; box 5 medicare wages and tips 18,030.00; box 6 medicare tax withheld 261.44; box 14 LST 52.00; box 15 state PA; box 16 state wages 18,030.00; box 17 state income tax 553.52; box 18 local wages 18,030.00; box 19 local income tax 297.50; box 20 locality name ERIE CITY.\n1099-INT from Erie Federal Credit Union: box 1 interest income 525.00.\nNo other income.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1990-05-10"
+  },
+  "spouse": {
+   "dob": "1991-06-11"
+  },
+  "dependents": [
+   {
+    "name": "Child1",
+    "dob": "2015-03-01"
+   },
+   {
+    "name": "Child2",
+    "dob": "2017-04-02"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "Erie Bakery",
+    "box1": 15000,
+    "box2": 0,
+    "box3": 15000,
+    "box4": 930.0,
+    "box5": 15000,
+    "box6": 217.5,
+    "box16": 15000,
+    "box17": 460.5,
+    "box18": 15000,
+    "box19": 247.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   },
+   {
+    "owner": "spouse",
+    "employer": "Erie Laundry",
+    "box1": 18030,
+    "box2": 0,
+    "box3": 18030,
+    "box4": 1117.86,
+    "box5": 18030,
+    "box6": 261.44,
+    "box16": 18030,
+    "box17": 553.52,
+    "box18": 18030,
+    "box19": 297.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "f1099int": [
+   {
+    "payer": "Erie Federal Credit Union",
+    "box1": 525
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 33555,
+  "f1040.15": 2055,
+  "f1040.16": 206,
+  "f1040.24": 0,
+  "f1040.27a": 6498,
+  "f1040.28": 3400,
+  "f1040.34": 9898,
+  "f1040.37": 0,
+  "pa40.12": 1030,
+  "pa40.21": 309,
+  "eit.9": 545,
+  "lst.owed": 104,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Published answer: AGI $33,555, earned income $33,030, EIC $6,498 (smaller of $6,614 and $6,498). Birth dates, names and PA/local boxes are invented to complete the facts. Also checked against OpenTaxSolver."
+}

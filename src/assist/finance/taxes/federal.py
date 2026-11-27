@@ -54,6 +54,10 @@ class Federal:
                 r.flag("refuse", "kiddie_tax", "A dependent with over $2,700 of investment income may owe tax at the parent's rate (Form 8615); not covered.", "i1040 Line 16, Form 8615")
         if self.status == "mfs" and not self.f["deductions"].get("mfs_spouse_itemizes", False) is False:
             pass
+        rate = D(self.fed["w2_medicare"]["rate"])
+        for w in f["w2"]:
+            if D(w.get("box6", 0)) - D(w.get("box5", 0)) * rate > 1:
+                r.flag("refuse", "form_8959_withheld", f"W-2 from {w.get('employer', 'an employer')} shows Medicare tax in box 6 above 1.45% of box 5, so it includes Additional Medicare Tax withheld. That amount is claimed on Form 8959 line 24 and Form 1040 line 25c; not covered.", self.cite("w2_medicare"))
         for g in f["f1099g"]:
             if D(g.get("box2", 0)) > 0:
                 r.flag("review", "state_refund", "A state or local tax refund (1099-G box 2) is taxable only if you itemized last year; confirm with last year's return.", "i1040 Schedule 1 Line 1, State and Local Income Tax Refund Worksheet")
@@ -281,6 +285,8 @@ class Federal:
             r.set("f1040.13b", 0)
             return
         magi = r.get("f1040.11b")
+        r.set("s1a.1", magi, "Schedule 1-A line 1: Form 1040 line 11b")
+        r.set("s1a.3", magi, "Schedule 1-A line 3: line 1 plus line 2e (lines 2a-2d not covered)")
         r.set("s1a.31", magi)
         r.set("s1a.32", s["magi_threshold"][self.status])
         over = max(magi - s["magi_threshold"][self.status], 0)
@@ -289,6 +295,9 @@ class Federal:
         r.set("s1a.34", l34)
         each = max(s["amount"] - l34, 0)
         r.set("s1a.35", each, self.cite("senior_deduction"))
+        for who, line in (("taxpayer", "s1a.36a"), ("spouse", "s1a.36b")):
+            if who in seniors:
+                r.set(line, each, "Schedule 1-A line 36a/36b: line 35 for each person born before January 2, 1961 with a valid SSN")
         total = each * len(seniors)
         r.set("s1a.37", total)
         r.set("s1a.38", total, "Schedule 1-A line 38: total to Form 1040 line 13b")

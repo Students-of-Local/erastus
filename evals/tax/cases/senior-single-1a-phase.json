@@ -1,0 +1,51 @@
+{
+ "id": "senior-single-1a-phase",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born February 2, 1959. No dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Water Works (mine): box 1 wages 90,000.00; box 2 federal income tax withheld 11,000.00; box 3 social security wages 90,000.00; box 4 social security tax withheld 5,580.00; box 5 medicare wages and tips 90,000.00; box 6 medicare tax withheld 1,305.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 90,000.00; box 17 state income tax 2,763.00; box 18 local wages 90,000.00; box 19 local income tax 1,485.00; box 20 locality name ERIE CITY.\n1099-INT from Marquette Savings Bank: box 1 interest income 400.00.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1959-02-02"
+  },
+  "w2": [
+   {
+    "employer": "Erie Water Works",
+    "box1": 90000,
+    "box2": 11000,
+    "box3": 90000,
+    "box4": 5580.0,
+    "box5": 90000,
+    "box6": 1305.0,
+    "box16": 90000,
+    "box17": 2763.0,
+    "box18": 90000,
+    "box19": 1485.0,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "f1099int": [
+   {
+    "payer": "Marquette Savings Bank",
+    "box1": 400
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 90400,
+  "f1040.15": 67574,
+  "f1040.16": 9781,
+  "f1040.24": 9781,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 1219,
+  "f1040.37": 0,
+  "pa40.12": 2775,
+  "pa40.21": 0,
+  "eit.9": 1485,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "Schedule 1-A Part V: MAGI $90,400 is $15,400 over $75,000; 6 percent is $924, so the senior deduction is $5,076."
+}

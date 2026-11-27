@@ -1,0 +1,45 @@
+{
+ "id": "single-w2-low",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm single, born March 14, 1993. Nobody can claim me as a dependent. No kids. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Bayfront Diner LLC (mine): box 1 wages 14,230.00; box 2 federal income tax withheld 310.00; box 3 social security wages 14,230.00; box 4 social security tax withheld 882.26; box 5 medicare wages and tips 14,230.00; box 6 medicare tax withheld 206.34; box 14 LST 52.00; box 15 state PA; box 16 state wages 14,230.00; box 17 state income tax 436.86; box 18 local wages 14,230.00; box 19 local income tax 234.80; box 20 locality name ERIE CITY.\nNo other forms. Standard deduction. No estimated payments.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1993-03-14"
+  },
+  "w2": [
+   {
+    "employer": "Bayfront Diner LLC",
+    "box1": 14230,
+    "box2": 310,
+    "box3": 14230,
+    "box4": 882.26,
+    "box5": 14230,
+    "box6": 206.34,
+    "box16": 14230,
+    "box17": 436.86,
+    "box18": 14230,
+    "box19": 234.8,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 14230,
+  "f1040.15": 0,
+  "f1040.16": 0,
+  "f1040.24": 0,
+  "f1040.27a": 373,
+  "f1040.28": 0,
+  "f1040.34": 683,
+  "f1040.37": 0,
+  "pa40.12": 437,
+  "pa40.21": 0,
+  "eit.9": 235,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Low wages: no-child EIC in the phase-out range, zero taxable income, PA forgiveness 0 percent (over $8,750 for no dependents)."
+}

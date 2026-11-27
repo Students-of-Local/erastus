@@ -1,0 +1,94 @@
+{
+ "id": "pa-529-deduction",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Married filing jointly. Me: born January 1, 1983. Wife: born May 5, 1984. Kids with SSNs: Rose born 2013-03-03 and Finn born 2016-06-16. We live and work in Erie.\nW-2 from GE Vernova (mine): box 1 wages 88,000.00; box 2 federal income tax withheld 8,000.00; box 3 social security wages 92,000.00; box 4 social security tax withheld 5,704.00; box 5 medicare wages and tips 92,000.00; box 6 medicare tax withheld 1,334.00; box 12a code D 4,000.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 92,000.00; box 17 state income tax 2,824.40; box 18 local wages 92,000.00; box 19 local income tax 1,518.00; box 20 locality name ERIE CITY.\nW-2 from Erie County Government (my spouse's): box 1 wages 47,000.00; box 2 federal income tax withheld 3,600.00; box 3 social security wages 47,000.00; box 4 social security tax withheld 2,914.00; box 5 medicare wages and tips 47,000.00; box 6 medicare tax withheld 681.50; box 14 LST 52.00; box 15 state PA; box 16 state wages 47,000.00; box 17 state income tax 1,442.90; box 18 local wages 47,000.00; box 19 local income tax 775.50; box 20 locality name ERIE CITY.\nPA 529 college savings: I contributed 4,000.00 to Rose's account; my wife contributed 2,500.00 to Finn's account.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1983-01-01"
+  },
+  "spouse": {
+   "dob": "1984-05-05"
+  },
+  "dependents": [
+   {
+    "name": "Rose",
+    "dob": "2013-03-03"
+   },
+   {
+    "name": "Finn",
+    "dob": "2016-06-16"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "GE Vernova",
+    "box1": 88000,
+    "box2": 8000,
+    "box3": 92000,
+    "box4": 5704.0,
+    "box5": 92000,
+    "box6": 1334.0,
+    "box16": 92000,
+    "box17": 2824.4,
+    "box18": 92000,
+    "box19": 1518.0,
+    "box20": "ERIE CITY",
+    "box12": [
+     {
+      "code": "D",
+      "amount": 4000
+     }
+    ],
+    "lst_withheld": 52
+   },
+   {
+    "owner": "spouse",
+    "employer": "Erie County Government",
+    "box1": 47000,
+    "box2": 3600,
+    "box3": 47000,
+    "box4": 2914.0,
+    "box5": 47000,
+    "box6": 681.5,
+    "box16": 47000,
+    "box17": 1442.9,
+    "box18": 47000,
+    "box19": 775.5,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "pa": {
+   "contributions_529": [
+    {
+     "owner": "taxpayer",
+     "beneficiary": "Rose",
+     "amount": 4000
+    },
+    {
+     "owner": "spouse",
+     "beneficiary": "Finn",
+     "amount": 2500
+    }
+   ]
+  }
+ },
+ "expected": {
+  "f1040.11a": 135000,
+  "f1040.15": 103500,
+  "f1040.16": 12598,
+  "f1040.24": 8198,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 3402,
+  "f1040.37": 0,
+  "pa40.12": 4068,
+  "pa40.21": 0,
+  "eit.9": 2294,
+  "lst.owed": 104,
+  "outcome": "prepared"
+ },
+ "notes": "PA Schedule O line 10: $6,500 of 529 contributions, each under $19,000 per beneficiary per contributor. Federal Tax Computation Worksheet."
+}

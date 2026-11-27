@@ -1,0 +1,48 @@
+{
+ "id": "single-w2-mid-educator",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm single, born July 2, 1986, and I teach third grade. Nobody can claim me. No children. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie School District (mine): box 1 wages 52,320.00; box 2 federal income tax withheld 4,700.00; box 3 social security wages 52,320.00; box 4 social security tax withheld 3,243.84; box 5 medicare wages and tips 52,320.00; box 6 medicare tax withheld 758.64; box 14 LST 52.00; box 15 state PA; box 16 state wages 52,320.00; box 17 state income tax 1,606.22; box 18 local wages 52,320.00; box 19 local income tax 863.28; box 20 locality name ERIE CITY.\nI spent $340 of my own money on classroom supplies in 2025 and have the receipts.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1986-07-02"
+  },
+  "w2": [
+   {
+    "employer": "Erie School District",
+    "box1": 52320,
+    "box2": 4700,
+    "box3": 52320,
+    "box4": 3243.84,
+    "box5": 52320,
+    "box6": 758.64,
+    "box16": 52320,
+    "box17": 1606.22,
+    "box18": 52320,
+    "box19": 863.28,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "deductions": {
+   "educator_expenses_taxpayer": 340
+  }
+ },
+ "expected": {
+  "f1040.11a": 52020,
+  "f1040.15": 36270,
+  "f1040.16": 4115,
+  "f1040.24": 4115,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 585,
+  "f1040.37": 0,
+  "pa40.12": 1606,
+  "pa40.21": 0,
+  "eit.9": 863,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "Educator expense capped at $300 (Schedule 1 line 11)."
+}

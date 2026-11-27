@@ -1,0 +1,48 @@
+{
+ "id": "student-loan-interest-phase",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born March 30, 1993, no dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Energy Services (mine): box 1 wages 92,530.00; box 2 federal income tax withheld 11,800.00; box 3 social security wages 92,530.00; box 4 social security tax withheld 5,736.86; box 5 medicare wages and tips 92,530.00; box 6 medicare tax withheld 1,341.69; box 14 LST 52.00; box 15 state PA; box 16 state wages 92,530.00; box 17 state income tax 2,840.67; box 18 local wages 92,530.00; box 19 local income tax 1,526.75; box 20 locality name ERIE CITY.\n1098-E from MOHELA: box 1 student loan interest 2,740.00.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1993-03-30"
+  },
+  "w2": [
+   {
+    "employer": "Erie Energy Services",
+    "box1": 92530,
+    "box2": 11800,
+    "box3": 92530,
+    "box4": 5736.86,
+    "box5": 92530,
+    "box6": 1341.69,
+    "box16": 92530,
+    "box17": 2840.67,
+    "box18": 92530,
+    "box19": 1526.75,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "deductions": {
+   "student_loan_interest": 2740
+  }
+ },
+ "expected": {
+  "f1040.11a": 91285,
+  "f1040.15": 75535,
+  "f1040.16": 11530,
+  "f1040.24": 11530,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 270,
+  "f1040.37": 0,
+  "pa40.12": 2841,
+  "pa40.21": 0,
+  "eit.9": 1527,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "Capped at $2,500, then reduced by ($92,530 - $85,000) / $15,000 = 0.502: deduction $1,245."
+}

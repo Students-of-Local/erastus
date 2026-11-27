@@ -1,0 +1,54 @@
+{
+ "id": "schedc-profit-freelancer",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm single, born October 19, 1991, no dependents. I live in the City of Erie and work from home as a freelance web designer.\n1099-NEC from Gannon Creative Group: box 1 nonemployee compensation 26,000.00; box 4 federal income tax withheld 0.00.\n1099-NEC from Flagship Media LLC: box 1 nonemployee compensation 15,000.00.\nMy business books for 2025: total gross receipts 41,800.00 (the two 1099-NECs plus 800.00 from small clients paid in cash). Expenses: supplies 2,100.00; advertising 600.00; business share of phone and internet (utilities) 720.00; software subscriptions (other expenses) 1,180.00. I drove 3,200 business miles and use the standard mileage rate. My home office is 150 square feet, used only for work; I want the simplified method.\nI paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00. No W-2.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1991-10-19"
+  },
+  "f1099nec": [
+   {
+    "payer": "Gannon Creative Group",
+    "box1": 26000
+   },
+   {
+    "payer": "Flagship Media LLC",
+    "box1": 15000
+   }
+  ],
+  "businesses": [
+   {
+    "name": "Web design",
+    "gross_receipts": 41800,
+    "supplies": 2100,
+    "advertising": 600,
+    "utilities": 720,
+    "other": 1180,
+    "business_miles": 3200,
+    "home_office_sqft": 150
+   }
+  ],
+  "payments": {
+   "federal_estimated": 6000,
+   "local_estimated_taxpayer": 500
+  }
+ },
+ "expected": {
+  "f1040.11a": 31793,
+  "f1040.15": 12834,
+  "f1040.16": 1301,
+  "f1040.24": 6135,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 0,
+  "f1040.37": 135,
+  "pa40.12": 1050,
+  "pa40.21": 0,
+  "eit.9": 564,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Schedule C with mileage (70 cents) and simplified home office ($5 a square foot), Schedule SE, QBI (Form 8995). PA line 4 and local EIT line 5 use the net profit."
+}

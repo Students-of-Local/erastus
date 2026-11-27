@@ -1,0 +1,56 @@
+{
+ "id": "schedule-b-interest",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Single, born December 3, 1983, no dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Erie Family Life (mine): box 1 wages 48,000.00; box 2 federal income tax withheld 4,300.00; box 3 social security wages 48,000.00; box 4 social security tax withheld 2,976.00; box 5 medicare wages and tips 48,000.00; box 6 medicare tax withheld 696.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 48,000.00; box 17 state income tax 1,473.60; box 18 local wages 48,000.00; box 19 local income tax 792.00; box 20 locality name ERIE CITY.\n1099-INT from Northwest Bank: box 1 interest income 1,850.00; box 2 early withdrawal penalty 45.00.\n1099-INT from Treasury Direct: box 1 interest income 320.00.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1983-12-03"
+  },
+  "w2": [
+   {
+    "employer": "Erie Family Life",
+    "box1": 48000,
+    "box2": 4300,
+    "box3": 48000,
+    "box4": 2976.0,
+    "box5": 48000,
+    "box6": 696.0,
+    "box16": 48000,
+    "box17": 1473.6,
+    "box18": 48000,
+    "box19": 792.0,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ],
+  "f1099int": [
+   {
+    "payer": "Northwest Bank",
+    "box1": 1850,
+    "box2": 45
+   },
+   {
+    "payer": "Treasury Direct",
+    "box1": 320
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 50125,
+  "f1040.15": 34375,
+  "f1040.16": 3887,
+  "f1040.24": 3887,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 413,
+  "f1040.37": 0,
+  "pa40.12": 1540,
+  "pa40.21": 0,
+  "eit.9": 792,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "Taxable interest $2,170 is over $1,500, so Schedule B. Early withdrawal penalty $45 on Schedule 1 line 18."
+}

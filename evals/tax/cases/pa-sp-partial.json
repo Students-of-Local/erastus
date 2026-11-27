@@ -1,0 +1,74 @@
+{
+ "id": "pa-sp-partial",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "Married filing jointly, both born in 1991 (me April 12, 1991; my husband August 20, 1991). Two kids with SSNs live with us all year: June born 2017-02-02 and Kai born 2019-09-09. We live and work in Erie.\nW-2 from Erie Bolt (mine): box 1 wages 21,020.00; box 2 federal income tax withheld 0.00; box 3 social security wages 21,020.00; box 4 social security tax withheld 1,303.24; box 5 medicare wages and tips 21,020.00; box 6 medicare tax withheld 304.79; box 14 LST 52.00; box 15 state PA; box 16 state wages 21,020.00; box 17 state income tax 645.31; box 18 local wages 21,020.00; box 19 local income tax 346.83; box 20 locality name ERIE CITY.\nW-2 from Country Fair Stores (my spouse's): box 1 wages 12,100.00; box 2 federal income tax withheld 0.00; box 3 social security wages 12,100.00; box 4 social security tax withheld 750.20; box 5 medicare wages and tips 12,100.00; box 6 medicare tax withheld 175.45; box 14 LST 52.00; box 15 state PA; box 16 state wages 12,100.00; box 17 state income tax 371.47; box 18 local wages 12,100.00; box 19 local income tax 199.65; box 20 locality name ERIE CITY.\nNo other income of any kind.",
+ "facts": {
+  "filing_status": "mfj",
+  "taxpayer": {
+   "dob": "1991-04-12"
+  },
+  "spouse": {
+   "dob": "1991-08-20"
+  },
+  "dependents": [
+   {
+    "name": "June",
+    "dob": "2017-02-02"
+   },
+   {
+    "name": "Kai",
+    "dob": "2019-09-09"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "Erie Bolt",
+    "box1": 21020,
+    "box2": 0,
+    "box3": 21020,
+    "box4": 1303.24,
+    "box5": 21020,
+    "box6": 304.79,
+    "box16": 21020,
+    "box17": 645.31,
+    "box18": 21020,
+    "box19": 346.83,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   },
+   {
+    "owner": "spouse",
+    "employer": "Country Fair Stores",
+    "box1": 12100,
+    "box2": 0,
+    "box3": 12100,
+    "box4": 750.2,
+    "box5": 12100,
+    "box6": 175.45,
+    "box16": 12100,
+    "box17": 371.47,
+    "box18": 12100,
+    "box19": 199.65,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 33120,
+  "f1040.15": 1620,
+  "f1040.16": 161,
+  "f1040.24": 0,
+  "f1040.27a": 6593,
+  "f1040.28": 3400,
+  "f1040.34": 9993,
+  "f1040.37": 0,
+  "pa40.12": 1017,
+  "pa40.21": 509,
+  "eit.9": 547,
+  "lst.owed": 104,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "PA Schedule SP Table 2, two dependents: $33,120 falls in the $33,000 to $33,250 column, 50 percent forgiveness."
+}

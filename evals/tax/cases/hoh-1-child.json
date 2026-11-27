@@ -1,0 +1,52 @@
+{
+ "id": "hoh-1-child",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm not married. I file head of household. Born February 10, 1990. My daughter Lena was born May 5, 2019, has an SSN and lived with me all year. I paid all the costs of our home. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Millcreek Mall Retail LLC (mine): box 1 wages 27,430.00; box 2 federal income tax withheld 600.00; box 3 social security wages 27,430.00; box 4 social security tax withheld 1,700.66; box 5 medicare wages and tips 27,430.00; box 6 medicare tax withheld 397.74; box 14 LST 52.00; box 15 state PA; box 16 state wages 27,430.00; box 17 state income tax 842.10; box 18 local wages 27,430.00; box 19 local income tax 452.60; box 20 locality name ERIE CITY.",
+ "facts": {
+  "filing_status": "hoh",
+  "taxpayer": {
+   "dob": "1990-02-10"
+  },
+  "dependents": [
+   {
+    "name": "Lena",
+    "dob": "2019-05-05",
+    "relationship": "daughter"
+   }
+  ],
+  "w2": [
+   {
+    "employer": "Millcreek Mall Retail LLC",
+    "box1": 27430,
+    "box2": 600,
+    "box3": 27430,
+    "box4": 1700.66,
+    "box5": 27430,
+    "box6": 397.74,
+    "box16": 27430,
+    "box17": 842.1,
+    "box18": 27430,
+    "box19": 452.6,
+    "box20": "ERIE CITY",
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 27430,
+  "f1040.15": 3805,
+  "f1040.16": 383,
+  "f1040.24": 0,
+  "f1040.27a": 3677,
+  "f1040.28": 1700,
+  "f1040.34": 5977,
+  "f1040.37": 0,
+  "pa40.12": 842,
+  "pa40.21": 0,
+  "eit.9": 453,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "EIC one child, CTC limited by tax, ACTC from Part II-A. PA SP: eligibility income over $16,000 for one dependent."
+}

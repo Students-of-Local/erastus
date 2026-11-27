@@ -1,0 +1,51 @@
+{
+ "id": "single-w2-high-401k",
+ "source": "invented",
+ "oracle": "ots",
+ "documents": "I'm single, born November 30, 1979. No dependents. I live in the City of Erie, Pennsylvania, all year, and I work in Erie.\nW-2 from Presque Isle Engineering Inc (mine): box 1 wages 148,400.00; box 2 federal income tax withheld 24,100.00; box 3 social security wages 160,400.00; box 4 social security tax withheld 9,944.80; box 5 medicare wages and tips 160,400.00; box 6 medicare tax withheld 2,325.80; box 12a code D 12,000.00; box 14 LST 52.00; box 15 state PA; box 16 state wages 160,400.00; box 17 state income tax 4,924.28; box 18 local wages 160,400.00; box 19 local income tax 2,646.60; box 20 locality name ERIE CITY.\nNo other income. Standard deduction.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1979-11-30"
+  },
+  "w2": [
+   {
+    "employer": "Presque Isle Engineering Inc",
+    "box1": 148400,
+    "box2": 24100,
+    "box3": 160400,
+    "box4": 9944.8,
+    "box5": 160400,
+    "box6": 2325.8,
+    "box16": 160400,
+    "box17": 4924.28,
+    "box18": 160400,
+    "box19": 2646.6,
+    "box20": "ERIE CITY",
+    "box12": [
+     {
+      "code": "D",
+      "amount": 12000
+     }
+    ],
+    "lst_withheld": 52
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 148400,
+  "f1040.15": 132650,
+  "f1040.16": 24683,
+  "f1040.24": 24683,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 0,
+  "f1040.37": 583,
+  "pa40.12": 4924,
+  "pa40.21": 0,
+  "eit.9": 2647,
+  "lst.owed": 52,
+  "outcome": "prepared_with_flags"
+ },
+ "notes": "Tax Computation Worksheet (taxable income over $100,000). PA compensation is box 16, which adds back the 401(k) deferral. AMT screen gives a review flag."
+}
