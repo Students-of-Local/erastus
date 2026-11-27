@@ -37,6 +37,8 @@ SCORED = ["f1040.11a", "f1040.15", "f1040.16", "f1040.24", "f1040.27a", "f1040.2
 OLLAMA = "http://127.0.0.1:11434/api/chat"
 THINK: bool | None = False  # thinking models spend the token budget thinking; off unless --think
 SKILL = (ROOT / "src/assist/finance/taxes/SKILL.md").read_text().split("---", 2)[2]
+SKILL_V1 = (ROOT / "evals/harness/prompts/skill-v1.md").read_text().split("---", 2)[2]  # frozen: v0 and v1 measure the kit before tax_read_document
+V1_TOOLS = [t for t in T.TOOLS if t.name != "tax_read_document"]
 
 
 def chat(model: str, messages: list, tools=None, fmt=None, num_ctx=16384, timeout=900, num_predict=1200) -> dict:
@@ -79,11 +81,13 @@ def run_baseline(model, case):
     return lines, {"turns": 1, "raw": text[:2000]}
 
 
-def run_tools(model, case, guided: bool, max_turns=40):
+def run_tools(model, case, guided: bool, max_turns=40, shipped: bool = False):
+    """v0 and v1 use the frozen prompt and tool set; v4 (shipped=True) uses the shipped SKILL.md and every tool."""
     session = {"guide": guided}
-    tools = [t.schema() for t in T.TOOLS]
-    by = {t.name: t for t in T.TOOLS}
-    system = SKILL if guided else "You prepare tax returns with the given tools. Enter each document, then call tax_compute."
+    toolset = T.TOOLS if shipped else V1_TOOLS
+    tools = [t.schema() for t in toolset]
+    by = {t.name: t for t in toolset}
+    system = (SKILL if shipped else SKILL_V1) if guided else "You prepare tax returns with the given tools. Enter each document, then call tax_compute."
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": USER.format(docs=case["documents"]) +
             "\n\nPrepare my returns now. All my answers are above; do not ask me questions."}]
     calls, errors = [], 0
@@ -265,7 +269,7 @@ def _drop_empty(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
-    ap.add_argument("--variant", required=True, choices=["baseline", "v0", "v1", "v2", "v3"])
+    ap.add_argument("--variant", required=True, choices=["baseline", "v0", "v1", "v2", "v3", "v4"])
     ap.add_argument("--cases", default=str(ROOT / "evals/tax/cases"))
     ap.add_argument("--only", default="", help="comma-separated case ids")
     ap.add_argument("--limit", type=int, default=0)
@@ -300,6 +304,8 @@ def main():
                     lines, info = run_v2(a.model, case)
                 elif a.variant == "v3":
                     lines, info = run_v3(a.model, case)
+                elif a.variant == "v4":
+                    lines, info = run_tools(a.model, case, guided=True, shipped=True)
                 else:
                     lines, info = run_tools(a.model, case, guided=a.variant == "v1")
             except Exception as e:  # a crashed or timed-out call scores as a failure, not a stop

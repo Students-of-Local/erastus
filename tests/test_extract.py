@@ -163,3 +163,21 @@ def test_verify_never_builds_amounts_from_dates():
     assert obj == {} and len(problems) == 1
     obj, problems = verify("business", {"business_miles": 3200.0, "home_office_sqft": 150.0}, "I drove 3,200 business miles. My office is 150 square feet.")
     assert obj == {"business_miles": 3200.0, "home_office_sqft": 150.0} and problems == []
+
+
+def test_tax_read_document_tool_records_forms_and_stops_on_unread():
+    from assist.finance.taxes import tools as T
+
+    by = {t.name: t for t in T.TOOLS}
+    s: dict = {}
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1994-08-21"}, s)
+    r = by["tax_read_document"].call({"text": "W-2 from Lakeview Diner LLC: box 1 wages 31,250.00; box 2 federal income tax withheld 1,480.00; box 16 state wages 31,250.00; box 18 local wages 31,250.00; box 19 local income tax 515.63."}, s)
+    assert r["read"]["box1"] == 31250.0 and "not_read" not in r
+    r = by["tax_read_document"].call({"text": "1098 mortgage interest statement: box 1 mortgage interest 9,000.00. Property tax 3,000.00."}, s)
+    assert r["also_says"] == "Property tax 3,000.00" and s["tax_facts"]["deductions"]["mortgage_interest"] == 9000.0
+    assert "error" in by["tax_read_document"].call({"text": "I paid 500 in estimated tax."}, s)
+    out = by["tax_compute"].call({}, s)
+    assert out["outcome"] != "needs_human"
+    r = by["tax_read_document"].call({"text": "W-2 from X: box 1 wages 100.00; box 10 dependent care benefits 3,000.00."}, s)
+    assert r["not_read"] and by["tax_compute"].call({}, s)["outcome"] == "needs_human"
+    assert by["tax_read_document"].call({"text": "SSA-1099: box 5 net benefits 7,000.00."}, s)["saved"] == "SSA-1099"

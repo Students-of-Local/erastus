@@ -12,6 +12,7 @@ import copy
 
 from assist.core.registry import Tool, boolean, integer, num, text
 
+from . import extract as X
 from . import facts as F
 from .engine import compute
 
@@ -170,6 +171,43 @@ def note_document(args: dict, session: dict) -> dict:
     return {"ok": True, "saved": args["document"], "note": (known[0] + ": a person must prepare this part.") if known else "Recorded for the human reviewer."}
 
 
+def read_document(args: dict, session: dict) -> dict:
+    """docs/SPEC-extract.md rule 12: code reads a form's labeled boxes, so the model copies no numbers."""
+    text = " ".join(X.split_documents(args["text"]))
+    r = X.read_form(text)
+    kind = r["kind"]
+    if not kind:
+        return {"error": "No form title at the start (W-2, 1099-INT, 1099-DIV, 1099-NEC, 1099-G, 1098-T, 1098-E, 1098). "
+                         "For other answers use tax_start, tax_add_dependent, tax_set_deductions, tax_set_payments or tax_add_business."}
+    if kind.startswith("unsupported:"):
+        return note_document({"document": kind.split(":", 1)[1].upper()}, session)
+    f = _facts(session)
+    facts = dict(r["facts"])
+    if kind == "f1098t":
+        for k in ("aotc_years_claimed", "completed_four_years", "felony_drug"):
+            if args.get(k) is not None:
+                facts[k] = args[k]
+    if kind == "deductions":
+        ded = f.setdefault("deductions", {})
+        for k, v in facts.items():
+            ded[k] = ded.get(k, 0) + v
+    elif facts:
+        f.setdefault(X.LIST_KINDS[kind], []).append(facts)
+    stop = [X.unreadable(u) for u in r["unread"]] + [X.unreadable(f"{p}: {text}") for p in r["problems"]]
+    if stop:
+        f.setdefault("unsupported_documents", []).extend(stop)
+    out = _ok(session, kind)
+    out["read"] = facts
+    if stop:
+        out["not_read"] = r["unread"] + r["problems"]
+        out["note"] = "Some boxes could not be read reliably. The return will stop for a person to enter them."
+    if r["rest"]:
+        out["also_says"] = r["rest"]
+        out["note_rest"] = ("Enter the amounts in also_says with tax_set_deductions." if kind == "deductions"
+                            else "Ask whether an education credit was claimed for this student before, whether they finished four years of college, and about drug felonies; pass the answers to tax_read_document.")
+    return out
+
+
 def do_compute(args: dict, session: dict) -> dict:
     out = compute(copy.deepcopy(_facts(session)))
     session["tax_result"] = out
@@ -215,6 +253,10 @@ TOOLS = [
         "full_time_student": boolean("full-time student"), "permanently_disabled": boolean("permanently disabled"),
         "kind": text("dependent type", ["qualifying_child", "qualifying_relative"]),
     }, add_dependent, "assist-taxes", ["name", "dob"]),
+    Tool("tax_read_document", "Read one tax form from its text (W-2, 1099, 1098-T, 1098-E, 1098). Code reads the boxes; pass the text exactly as written.", {
+        "text": text("the form's text, every box"), "aotc_years_claimed": integer("1098-T only: earlier years an education credit was claimed"),
+        "completed_four_years": boolean("1098-T only: finished four years of college before 2025"), "felony_drug": boolean("1098-T only: felony drug conviction"),
+    }, read_document, "assist-taxes", ["text"]),
     Tool("tax_add_w2", "Add one Form W-2. Copy the box numbers exactly.", {
         **_params(F.W2, skip=("box12",)), "box12_code": text("box 12 code letter"), "box12_amount": num("box 12 amount"),
     }, add_w2, "assist-taxes", ["box1"]),

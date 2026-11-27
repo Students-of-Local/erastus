@@ -59,7 +59,7 @@ def summarize(run_dir: Path) -> list[dict]:
                 "line_accuracy": round(right / total, 3) if total else 0.0,
                 "median_seconds": sorted(r["seconds"] for r in rs)[len(rs) // 2],
             })
-    order = {"baseline": 0, "v0": 1, "v1": 2, "v2": 3, "v3": 4}
+    order = {"baseline": 0, "v0": 1, "v1": 2, "v2": 3, "v3": 4, "v4": 5}
     return sorted(rows, key=lambda r: (r["model"], order.get(r["variant"], 9)))
 
 

@@ -45,6 +45,7 @@ plugin in a throwaway Hermes home without touching yours.
 | giving | Donation log, IRS record rules, AGI limits, itemize vs standard, 2026 changes, gifts and Form 709. |
 | income | Pay conversions, job offer comparison, tax to set aside on side or extra income, benefit screeners. |
 | savings | Projections under assumptions the person picks, college goal math, kids' accounts compared, PA 529 deduction. |
+| aid | FAFSA Student Aid Index and Pell estimates from the guide's formulas, PA State Grant pointers, benefit screens (SNAP, WIC, school meals, LIHEAP, CHIP, Medicaid) against published income limits, scholarship search terms, scam check. Never applies for anything. |
 | careers | Resume and cover letter keywords, coverage, ATS lint, honest bullets, .txt and .docx export. |
 | accounts | Interface only: a future read-only account reader. No tools yet. |
 
@@ -64,6 +65,9 @@ only when every scored line matches the expected value exactly.
 
 ## Safety
 
-- No tool can file, submit, pay, transfer, trade or sign in. A test enforces this by name.
+- No tool can file, submit, apply, pay, transfer, trade or sign in. A test enforces this by name.
+- Tax forms are read by code, not copied by a model, and every number a model reads from free text
+  must appear in that text. Anything not read reliably stops the return for a person
+  ([docs/SPEC-extract.md](docs/SPEC-extract.md)).
 - Facts hold no SSNs, account numbers or other identifiers. Sessions stay on the machine.
 - Anything outside what the engine models is a REFUSE flag for a person to prepare.

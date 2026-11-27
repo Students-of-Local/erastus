@@ -4,6 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HPY=${HERMES_PY:-$(dirname "$(readlink -f "$(command -v hermes)")")/python}
+if [ ! -x "$HPY" ]; then  # hermes may be a shell wrapper (mise); look in the usual pipx venvs
+  for c in ~/.local/share/mise/installs/pipx-hermes-agent/*/hermes-agent/bin/python ~/.local/share/pipx/venvs/hermes-agent/bin/python ~/.local/pipx/venvs/hermes-agent/bin/python; do
+    [ -x "$c" ] && HPY=$c
+  done
+fi
 [ -x "$HPY" ] || { echo "set HERMES_PY to the python inside the Hermes venv" >&2; exit 2; }
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/plugins/assist"

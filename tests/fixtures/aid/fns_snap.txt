@@ -1,0 +1,52 @@
+Source: https://www.fns.usda.gov/snap/recipient/eligibility (read 2026-11-27)
+A household with an elderly or disabled person only has to meet the net income limit, as described on the elderly and disabled page .
+Table 1: SNAP Income Eligibility Limits - Oct. 1, 2026, through Sept. 30, 2027 Household Size | Gross monthly income
+(130% of poverty) | Net monthly income
+(100% of poverty) |
+1 | $1,729 | $1,330 |
+2 | $2,345 | $1,804 |
+3 | $2,960 | $2,277 |
+4 | $3,575 | $2,750 |
+5 | $4,191 | $3,224 |
+6 | $4,806 | $3,697 |
+7 | $5,421 | $4,170 |
+8 | $6,037 | $4,644 |
+Each additional member | +$616 | +$474 |
+* SNAP gross and net income limits are higher in Alaska and Hawaii .
+What deductions are allowed in SNAP? The following deductions are allowed for SNAP:
+A 20% deduction from earned income.
+A standard deduction of $217 for household sizes of 1 to 3 people (higher for some larger households and different for households in Alaska, Hawaii, the U.S. Virgin Islands, and Guam).
+A dependent care deduction when needed for work, training, or education.
+Medical expenses for elderly or disabled members that are more than $35 for the month if they are not paid by insurance or someone else. This is described on the elderly and disabled page .
+In some states, legally owed child support payments.
+A standard shelter deduction for homeless households of $205.66.
+Excess shelter costs as described below.
+SNAP Excess Shelter Costs Deduction
+The excess shelter deduction is for shelter costs that are more than half of the household's income after other deductions.
+Allowable shelter costs include:
+Fuel to heat and cook with.
+Electricity.
+Water.
+The basic fee for one telephone.
+Rent or mortgage payments and interest.
+Taxes on the home.
+Some states allow a set amount for utility costs instead of actual costs.
+The amount of the shelter deduction is capped at (or limited to) $769 unless one person in the household is elderly or disabled. The limit is different in Alaska, Hawaii, Guam, and the U.S. Virgin Islands . For a household with an elderly or disabled member, all shelter costs over half of the household's income may be deducted.
+Table 2. How to Calculate SNAP Gross Income Gross Income Calculation | Example |
+Determine household size . . . | 4 people with no elderly or disabled members. |
+Add gross monthly income . . . | $1,500 earned income + $550 social security = $2,050 gross income. |
+If gross monthly income is less than the limit for household size, determine net income. | $2,050 is less than the $3,575 allowed for a 4-person household, so determine net income. |
+Note: This example is based on a 4-person household living in the 48 contiguous states or the District of Columbia.
+Table 3: How to Calculate SNAP Net Income Net Income Calculation | Example |
+Subtract 20% earned income deduction... | $2,050 gross income
+$1,500 earned income x 20% = $300.
+$2,050 - $300 = $1,750 |
+Subtract standard deduction... | $1,750 - $217 standard deduction for a 4-person household = $1,533 |
+Subtract dependent care deduction... | $1,533 - $362 dependent care = $1,171 |
+Subtract child support deduction... | $0 |
+Subtract medical costs over $35 for elderly and disabled... | $0 |
+Excess shelter deduction... | See below |
+Determine half of adjusted income... | $1,171 adjusted income ÷ 2 = $585.50 |
+Determine if shelter costs are more than half of adjusted income... | $700 total shelter expenses - $585.50 (half of income) = $114.50 excess shelter cost |
+Subtract excess amount, but not more than the limit, from adjusted income... | $1,165 - $114.50 = $1,056.50 net monthly income |
+Apply the net income test... | Since $1,056.50 is less than the $2,750 allowed for a 4-person household, this household has met the income test. |
