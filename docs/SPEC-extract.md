@@ -177,6 +177,11 @@ not. Rules 8 to 12 trade coverage for that.
     drops the field with a problem, which stops the return (it is not an invention under rule 19).
     Sums of amounts (rule 9) and fields with no label are not checked by this rule.
 
+21. When a free-text line still has amounts not read (rule 10), its kinds are asked once more with
+    those amounts named. The second answer replaces the first only when it leaves fewer amounts
+    unread, or as many with fewer problems; both answers pass every check, so the choice never
+    lets an unchecked value in.
+
 ## Cases
 
 | Input | Expected |

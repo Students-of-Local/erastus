@@ -192,11 +192,11 @@ def _extract(model, kind, text, feedback="", n=None, roles=None):
     return obj, p1 + p2 + p3 + X.coverage(kind, obj, text)
 
 
-def _checked(model, kind, text, n=None, roles=None):
+def _checked(model, kind, text, n=None, roles=None, note=""):
     """Rule 11: retry once with the problems; a problem that survives makes the return stop for a person."""
-    obj, problems = _extract(model, kind, text, n=n, roles=roles)
+    obj, problems = _extract(model, kind, text, note, n=n, roles=roles)
     if problems:
-        obj, problems = _extract(model, kind, text, "\n\nCheck again. Problems with your last answer: " + "; ".join(problems), n=n, roles=roles)
+        obj, problems = _extract(model, kind, text, note + "\n\nCheck again. Problems with your last answer: " + "; ".join(problems), n=n, roles=roles)
     return obj, problems
 
 
@@ -252,20 +252,31 @@ def run_v3(model, case):
                 kinds = []
             if not kinds:
                 unread.append(X.unreadable(line))
-        line_problems = []
-        for k in dict.fromkeys(kinds):
-            if k == "none":
-                continue
-            obj, problems = _checked(model, k, line)
-            line_problems += problems
-            if X.keep(k, obj):
-                got.append((k, obj))
-            log.append({"line": line[:60], "kind": k, "by": "model", "problems": problems})
-        if X.fully_read([o for k, o in got if k != "about_me"], line):  # rule 19
-            line_problems = [p for p in line_problems if p not in X.inventions(line_problems)]
+        def read_kinds(note=""):
+            found, problems, notes = [], [], []
+            for k in dict.fromkeys(kinds):
+                if k == "none":
+                    continue
+                obj, probs = _checked(model, k, line, note=note)
+                problems += probs
+                if X.keep(k, obj):
+                    found.append((k, obj))
+                notes.append({"line": line[:60], "kind": k, "by": "model", "problems": probs})
+            objs = [o for _, o in found]
+            if X.fully_read(objs, line):  # rule 19
+                problems = [p for p in problems if p not in X.inventions(problems)]
+            return found, problems + X.line_coverage(objs, line), notes  # rule 10, even for "none"
+
+        free, line_problems, notes = read_kinds()
+        left = X.unread_amounts([o for _, o in free], line)
+        if left and any(k != "none" for k in kinds):  # rule 21: once more, naming the amounts not read
+            again = read_kinds("\n\nThese amounts in the text were not read: " + ", ".join(f"{a:,.2f}" for a in left)
+                               + ". Put each one under the field its label names.")
+            if (len(X.unread_amounts([o for _, o in again[0]], line)), len(again[1])) < (len(left), len(line_problems)):
+                free, line_problems, notes = again
+        got += free
+        log += notes
         unread += [X.unreadable(f"{p}: {line}") for p in line_problems]
-        for p in X.line_coverage([o for k, o in got if k != "about_me"], line):  # rule 10, even for "none"
-            unread.append(X.unreadable(f"{p}: {line}"))
         pieces += got
     facts = X.merge(pieces)
     if unread:
