@@ -8,6 +8,7 @@ number grammar cannot cut "31,250.00" off at the comma. Rule numbers refer to th
 from __future__ import annotations
 
 import copy
+import itertools
 import re
 from datetime import datetime
 
@@ -245,6 +246,8 @@ _BOX = re.compile(r"\bbox\s+(\d+[a-z]?)\b(.*?)(?=;|\.(?:\s|$)|\bbox\s+\d+[a-z]?\
 _MONEY_SHAPED = re.compile(r"\$\d|\b\d{1,3}(?:,\d{3})+\b|\b\d+\.\d{2}\b")
 _MONEY_SHAPED_TOKEN = re.compile(r"\$\d[\d,]*(?:\.\d{2})?|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b|\b\d+\.\d{2}\b")
 _ANY_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2},? \d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
+_PER_PERIOD = re.compile(r"^\W{0,3}(?:each|per|every|a (?:month|week|quarter)|monthly|weekly|quarterly|biweekly)\b", re.I)
+_EXPLAINED = re.compile(r"(\$?\d[\d,]*(?:\.\d{2})?)\s*\(((?:the|including|includes|of which)\b[^)]*)\)", re.I)
 _NO_SSN = re.compile(r"\bno ssn|without an? ssn|\bitin\b|(?:does not|doesn't|don't|do not) have an? ssn")
 _STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status)\b", re.I)
 _PLACE = re.compile(r"\b(?:live|lives|living|work|works|working)(?: and work| and live)?(?: from home)? in (?:the )?([A-Z][\w .'-]*?)(?=[,.;]|\s+(?:and|all|for|since|but)\b|$)")
@@ -451,11 +454,33 @@ def coverage(kind: str, obj: dict, line: str) -> list[str]:
     return [f"about_me: the text has {want} birth dates and {got} were read"] if got < want else []
 
 
+def unread_amounts(objs: list[dict], line: str) -> list[float]:
+    """Rule 10: the money-shaped amounts in a free-text line that no checked value accounts for. An
+    amount is accounted for when a value equals it, when it is a per-period amount ("1,500.00 each
+    quarter"), or when it is one of two to four amounts whose sum a value equals."""
+    plain = _ANY_DATE.sub(" ", line)
+    used = set().union(*(_numbers(o) for o in objs)) if objs else set()
+    toks = list(_MONEY_SHAPED_TOKEN.finditer(plain))
+    shaped = [round(float(m.group().replace("$", "").replace(",", "")), 2) for m in toks]
+    per = {a for a, m in zip(shaped, toks) if _PER_PERIOD.search(plain[m.end():m.end() + 20])}
+    left = [a for a in shaped if a not in used and a not in per]
+    for m in _EXPLAINED.finditer(plain):  # "41,800.00 (the two 1099-NECs plus 800.00 ...)" explains a used total
+        if round(float(m.group(1).replace("$", "").replace(",", "")), 2) in used:
+            inner = [round(float(t.group().replace("$", "").replace(",", "")), 2) for t in _MONEY_SHAPED_TOKEN.finditer(m.group(2))]
+            left = [a for a in left if a not in inner]
+    distinct = sorted(set(shaped))[:16]
+    for target in used:
+        for k in (2, 3, 4):
+            for combo in itertools.combinations(distinct, k):
+                if round(sum(combo), 2) == target:
+                    left = [a for a in left if a not in combo]
+    return left
+
+
 def line_coverage(objs: list[dict], line: str) -> list[str]:
-    """Rule 10, the per-line part: a line with money-shaped amounts must have one of them read."""
-    if _MONEY_SHAPED.search(line) and not any(_numbers(o) for o in objs):
-        return ["no amount from the text was read"]
-    return []
+    """Rule 10, the per-line part: every money-shaped amount in a free-text line must be read."""
+    left = unread_amounts(objs, line)
+    return [f"amounts in the text were not read: {', '.join(f'{a:,.2f}' for a in left)}"] if left else []
 
 
 _NUMBER_WORDS = re.compile(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen)\b", re.I)
@@ -463,14 +488,11 @@ _INVENTED = re.compile(r" is not in the text$| is not a number$")
 
 
 def fully_read(objs: list[dict], line: str) -> bool:
-    """Rule 19: every money-shaped amount in a free-text line was used by a checked value, and no
+    """Rule 19: every money-shaped amount in a free-text line is accounted for (rule 10), and no
     amount is written in words. Then a value that failed its check was an invention, not a miss."""
     if _NUMBER_WORDS.search(line):
         return False
-    plain = _ANY_DATE.sub(" ", line)
-    used = set().union(*(_numbers(o) for o in objs)) if objs else set()
-    shaped = [round(a, 2) for a in money_amounts(" ".join(m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain)))]
-    return bool(shaped) and all(a in used for a in shaped)
+    return bool(_MONEY_SHAPED.search(_ANY_DATE.sub(" ", line))) and not unread_amounts(objs, line)
 
 
 def inventions(problems: list[str]) -> list[str]:
@@ -636,7 +658,6 @@ _L = {
 LABELS = {k: re.compile(v, re.I) for k, v in _L.items()}
 _KIND_LABELS = {kind: re.compile("|".join(f"(?:{_L[k]})" for k in dict.fromkeys(SPECS[kind]) if k in _L), re.I)
                 for kind in ("deductions", "payments", "pa", "business")}
-_PER_PERIOD = re.compile(r"^\W{0,3}(?:each|per|every|a (?:month|week|quarter)|monthly|weekly|quarterly|biweekly)\b", re.I)
 _SENTENCE_END = re.compile(r"[.;](?=\s|$)")
 
 

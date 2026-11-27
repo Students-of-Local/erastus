@@ -183,3 +183,20 @@ def test_swapped_fields_never_silently_wrong(path, monkeypatch):
     case = json.loads(path.read_text())
     lines, info = run_with(swapper, case, monkeypatch)
     assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"])
+
+
+def dropper(msgs, kw, case):
+    """The 1.7B miss on schedc-loss-with-wages: reads gross receipts and leaves the expenses out."""
+    out = perfect(msgs, kw, case)
+    if isinstance(out, dict) and "kinds" not in out:
+        nums = [k for k, v in out.items() if isinstance(v, str) and k in X.LABELS]
+        if len(nums) >= 2:
+            out = {k: v for k, v in out.items() if k != nums[-1]}
+    return out
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_dropped_amounts_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(dropper, case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"])

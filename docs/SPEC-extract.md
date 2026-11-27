@@ -93,10 +93,16 @@ not. Rules 8 to 12 trade coverage for that.
      `felony_drug` may be true only when the line holds `blind`, `claim`, `student`, `disab`,
      `graduate` (not only `undergraduate`), `half` or `felony`. A true without its word becomes
      absent.
-10. Coverage, judged per line across all its pieces. A free-text line with money-shaped amounts
-    (`$`, comma groups or cents), where no amount was used by any field and the
-    model did not class the line `none`, is a problem. In an `about_me` line, fewer extracted
-    birth dates than full dates in the line (`Month D, YYYY` or `YYYY-MM-DD`) is a problem.
+10. Coverage, judged per line across all its pieces, and on the text beside a form's boxes
+    (`rest`). Every money-shaped amount (`$`, comma groups or cents, outside dates) must be
+    accounted for (`unread_amounts`): a checked value equals it; it is per period ("1,500.00 each
+    quarter"); it is one of two to four amounts whose sum a value equals; or it sits in parentheses
+    right after a used amount that open with the, including, includes or of which ("41,800.00 (the
+    two 1099-NECs plus 800.00 ...)"). Any other amount is a problem, even on a line the model classed
+    `none`. On the 1.7B run, the earlier rule (one amount used per line) passed a Schedule C line read
+    as gross receipts only, with 4,300.00 of expenses missing: a silent wrong. In an `about_me` line,
+    fewer extracted birth dates than full dates in the line (`Month D, YYYY` or `YYYY-MM-DD`) is a
+    problem.
 11. A piece with a problem is retried once with the problems as feedback. A problem that
     survives the retry, and every `unread` box, adds `could not read: <text>` to
     `unsupported_documents`, so the engine refuses the return for a person (outcome
@@ -207,7 +213,7 @@ not. Rules 8 to 12 trade coverage for that.
 | verify pa 529 amount 4000 against `Me: born January 1, 1983. Wife: born May 5, 1984. Kids: Rose born 2013-03-03 and Finn born 2016-06-16.` | dropped, problem (dates are not amounts) |
 | verify about_me taxpayer blind true against a line without `blind` | blind absent |
 | verify 529 beneficiary `Rosa` against a line naming Rose | dropped, problem |
-| coverage: `I spent $340 on classroom supplies` with an empty deductions object | problem |
+| coverage: `I spent $340 on classroom supplies` with an empty deductions object | problem (340 not read) |
 | coverage: about_me line with three full dates and two extracted | problem |
 | about_me_plan `I'm not married. I file head of household. Born February 10, 1990. My daughter Lena was born May 5, 2019.` with nothing read yet | status, me, dependents 1 |
 | about_me_plan `Spouse: born November 11, 1959.` after my birth date was read | spouse_me |
@@ -238,3 +244,6 @@ not. Rules 8 to 12 trade coverage for that.
 | label payments federal_estimated 1500 against `federal estimated tax of 1,500.00 each quarter (6,000.00 total)` | dropped (per period) |
 | label payments federal_estimated 6000, local 500 against the same line `... and local estimated tax of 500.00` | kept |
 | label business supplies 600, advertising 2100 against `supplies 2,100.00; advertising 600.00` | both dropped |
+| unread_amounts business gross_receipts 2400 against `Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00.` | 3900, 400 |
+| unread_amounts gross_receipts 5000 against `Receipts 5,000.00 (plus 300.00 in tips).` | 300 |
+| unread_amounts gross_receipts 41800 against `41,800.00 (the two 1099-NECs plus 800.00 ...)` | none |

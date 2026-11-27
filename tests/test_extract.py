@@ -319,3 +319,17 @@ def test_labels_rule_20():
     assert L("payments", {"federal_estimated": 1500.0}, est)[0] == {}
     assert L("payments", {"federal_estimated": 6000.0, "local_estimated_taxpayer": 500.0}, est)[1] == []
     assert L("business", {"supplies": 600.0, "advertising": 2100.0}, "Expenses: supplies 2,100.00; advertising 600.00.")[0] == {}
+
+
+def test_every_amount_must_be_read_rule_10():
+    from assist.finance.taxes.extract import unread_amounts
+    line = "Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00."
+    assert unread_amounts([{"gross_receipts": 2400.0}], line) == [3900.0, 400.0]
+    assert unread_amounts([{"gross_receipts": 2400.0, "supplies": 3900.0, "advertising": 400.0}], line) == []
+    est = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00."
+    assert unread_amounts([{"federal_estimated": 6000.0, "local_estimated_taxpayer": 500.0}], est) == []
+    told = "total gross receipts 41,800.00 (the two 1099-NECs plus 800.00 from small clients paid in cash)."
+    assert unread_amounts([{"gross_receipts": 41800.0}], told) == []
+    assert unread_amounts([{"gross_receipts": 5000.0}], "Receipts 5,000.00 (plus 300.00 in tips).") == [300.0]
+    bills = "Property tax bills: county 2,000.00, city 1,400.00 and school 3,000.00."
+    assert unread_amounts([{"real_estate_tax": 6400.0}], bills) == []

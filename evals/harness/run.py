@@ -218,6 +218,9 @@ def run_v3(model, case):
             if r["rest"]:
                 note_kind = "f1098t_notes" if kind == "f1098t" else "deductions"
                 obj, problems = _checked(model, note_kind, r["rest"])
+                if X.fully_read([obj], r["rest"]):  # rule 19
+                    problems = [p for p in problems if p not in X.inventions(problems)]
+                problems += X.line_coverage([obj], r["rest"])  # rule 10 on the text beside the boxes
                 unread += [X.unreadable(f"{p}: {r['rest']}") for p in problems]
                 facts = {**obj, **facts} if kind == "f1098t" else facts
                 if kind == "deductions" and obj:
@@ -261,8 +264,8 @@ def run_v3(model, case):
         if X.fully_read([o for k, o in got if k != "about_me"], line):  # rule 19
             line_problems = [p for p in line_problems if p not in X.inventions(line_problems)]
         unread += [X.unreadable(f"{p}: {line}") for p in line_problems]
-        if "none" not in kinds and X.line_coverage([o for k, o in got if k != "about_me"], line):
-            unread.append(X.unreadable(f"no amount from the text was read: {line}"))
+        for p in X.line_coverage([o for k, o in got if k != "about_me"], line):  # rule 10, even for "none"
+            unread.append(X.unreadable(f"{p}: {line}"))
         pieces += got
     facts = X.merge(pieces)
     if unread:
