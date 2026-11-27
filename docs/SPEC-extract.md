@@ -147,6 +147,12 @@ not. Rules 8 to 12 trade coverage for that.
     error that says those go in `tax_start`; a `relationship` with child words or relative words
     sets `kind`, whatever kind was passed.
 
+18. A list item missing a field it needs (a 529 entry without `beneficiary` and `amount`, a
+    dependent without `dob`) is dropped with a problem, so the return stops for a person with a
+    reason instead of failing validation. On the 1.7B run, the 529 line came back as two entries
+    with owners and no amounts. The dependents question sees only the text after my and my
+    spouse's birth dates (`date_roles` gives `after_self`); the checks still use the whole line.
+
 ## Cases
 
 | Input | Expected |
@@ -204,3 +210,5 @@ not. Rules 8 to 12 trade coverage for that.
 | tax_add_dependent `{"name": "Me", "dob": "1987-05-01"}` after tax_start with that birth date | error |
 | tax_add_dependent `{"name": "Eli", "dob": "2017-03-03", "relationship": "son", "kind": "qualifying_relative"}` | kind qualifying_child |
 | tax_add_dependent `{"name": "Dora", "dob": "1960-05-05", "relationship": "mother"}` | kind qualifying_relative |
+| verify pa `{"contributions_529": [{"owner": "spouse", "beneficiary": "Rose"}]}` | entry dropped, problem |
+| roles `We're married filing jointly. I was born January 15, 1984; my wife was born March 22, 1986. Our three children ...` | `after_self` is the end of March 22, 1986 |

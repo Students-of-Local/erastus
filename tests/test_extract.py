@@ -281,3 +281,15 @@ def test_tax_add_dependent_guards_rule_17():
     assert "error" not in add({"name": "Eli", "dob": "2017-03-03", "relationship": "son", "kind": "qualifying_relative"}, s)
     assert "error" not in add({"name": "Dora", "dob": "1960-05-05", "relationship": "mother"}, s)
     assert [(d["name"], d["kind"]) for d in s["tax_facts"]["dependents"]] == [("Eli", "qualifying_child"), ("Dora", "qualifying_relative")]
+
+
+def test_half_read_529_item_is_dropped_rule_18():
+    line = "PA 529 college savings: my wife contributed 2,500.00 to Rose's account."
+    out, problems = verify("pa", {"contributions_529": [{"owner": "spouse", "beneficiary": "Rose"}]}, line)
+    assert out == {} and problems
+
+
+def test_after_self_ends_at_spouse_date():
+    line = "We're married filing jointly. I was born January 15, 1984; my wife was born March 22, 1986. Our three children: Nora born February 2, 2011."
+    r = date_roles(line, False, False)
+    assert line[r["after_self"]:].startswith(". Our three children")

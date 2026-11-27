@@ -174,7 +174,9 @@ TOP_KIND = {"w2": "w2", "f1099int": "f1099int", "f1099div": "f1099div", "f1099ne
 def _extract(model, kind, text, feedback="", n=None, roles=None):
     """One model call for one kind on one piece of text, then coerce, verify and coverage (SPEC rules 5, 9, 10)."""
     system = X.HINTS[kind] + " Copy numbers exactly as written. Dates as written. Leave out anything not stated."
-    msgs = [{"role": "system", "content": system}, {"role": "user", "content": text + feedback}]
+    # Rule 16: the dependents question sees only the text after my and my spouse's birth dates.
+    shown = text[roles["after_self"]:].lstrip(" .;,") if roles and kind == "dependents" else text
+    msgs = [{"role": "system", "content": system}, {"role": "user", "content": shown + feedback}]
     out = chat(model, msgs, fmt=X.schema_for(kind, n), num_predict=600)["message"].get("content", "")
     try:
         obj = json.loads(out)

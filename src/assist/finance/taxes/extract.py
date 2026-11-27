@@ -260,6 +260,7 @@ BOXES = {
 KEY_BOX = {"w2": ("box1",), "f1099int": ("box1",), "f1099div": ("box1a",), "f1099nec": ("box1",),
            "f1099g": ("box1", "box2"), "f1098t": ("box1", "box5")}
 NAME_FIELDS = ("name", "beneficiary", "employer", "payer", "school")
+ITEM_NEEDS = {"contributions_529": ("beneficiary", "amount"), "dependents": ("dob",)}
 TRUE_WORDS = {"blind": r"blind", "can_be_claimed": r"claim", "full_time_student": r"student", "disabled": r"disab",
               "graduate": r"(?<!under)graduate", "half_time": r"half", "felony_drug": r"felony"}
 
@@ -396,8 +397,13 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
                     out[k] = c
             return out
         if isinstance(spec, list):
-            items = (check(i, spec[0], f"{path}[{n}]", item=True) for n, i in enumerate(v))
-            return [x for x in items if x is not _BAD and x not in (None, "", [], {})]
+            items = [check(i, spec[0], f"{path}[{n}]", item=True) for n, i in enumerate(v)]
+            items = [x for x in items if x is not _BAD and x not in (None, "", [], {})]
+            need = ITEM_NEEDS.get(path.rsplit(".", 1)[-1], ())
+            for x in [x for x in items if isinstance(x, dict) and any(k not in x for k in need)]:
+                problems.append(f"{path}: an item without {' and '.join(k for k in need if k not in x)}")
+                items.remove(x)  # rule 18: never kept half read
+            return items
         key = path.rsplit(".", 1)[-1]
         if spec in (F.NUM, F.INT) and not isinstance(v, bool):
             if round(float(v), 2) not in allowed and not (spec == F.INT and key in ("months_lived", "aotc_years_claimed")):
@@ -482,6 +488,8 @@ def date_roles(line: str, have_taxpayer: bool, have_spouse: bool) -> dict:
     if not have_taxpayer and rest:
         roles["me"] = rest[0][2]
         rest = rest[1:]
+    taken = [d for d in found if d not in rest]
+    roles["after_self"] = max((d[1] for d in taken), default=0)
     starts = [0] + [d[1] for d in found]
     for d in rest:
         i = found.index(d)
