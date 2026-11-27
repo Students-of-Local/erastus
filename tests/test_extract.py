@@ -268,3 +268,16 @@ def test_same_day_birth_dates_keep_both_roles():
     line = "Married filing jointly. Me: born May 1, 1987. Wife: born May 1, 1987."
     r = date_roles(line, False, False)
     assert (r["me"], r["spouse_me"], r["dependents"]) == ("1987-05-01", "1987-05-01", [])
+
+
+def test_tax_add_dependent_guards_rule_17():
+    from assist.finance.taxes.tools import TOOLS
+    by = {t.name: t for t in TOOLS}
+    s = {}
+    by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1987-05-01", "spouse_dob": "1989-12-09"}, s)
+    add = by["tax_add_dependent"].call
+    assert "error" in add({"name": "Me", "dob": "1987-05-01"}, s)
+    assert "error" in add({"name": "Pat", "dob": "1989-12-09"}, s)
+    assert "error" not in add({"name": "Eli", "dob": "2017-03-03", "relationship": "son", "kind": "qualifying_relative"}, s)
+    assert "error" not in add({"name": "Dora", "dob": "1960-05-05", "relationship": "mother"}, s)
+    assert [(d["name"], d["kind"]) for d in s["tax_facts"]["dependents"]] == [("Eli", "qualifying_child"), ("Dora", "qualifying_relative")]

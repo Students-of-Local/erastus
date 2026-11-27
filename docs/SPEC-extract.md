@@ -142,6 +142,11 @@ not. Rules 8 to 12 trade coverage for that.
     earlier stretch that has them ("Theo born ..., and Max born ..."). Code sets the kind; words of
     both kinds, or none, are a problem. `about_me_plan` asks exactly the questions the roles fill.
 
+17. `tax_add_dependent` makes rule 16's checks on what a model passes: a name of I, me, my, you,
+    parent, spouse, husband, wife, mom, dad, mother or father, or my or my spouse's birth date, is an
+    error that says those go in `tax_start`; a `relationship` with child words or relative words
+    sets `kind`, whatever kind was passed.
+
 ## Cases
 
 | Input | Expected |
@@ -196,3 +201,6 @@ not. Rules 8 to 12 trade coverage for that.
 | spouse_me dob 1984-01-15 against `I was born January 15, 1984; my wife was born March 22, 1986.` | problem, dob dropped |
 | dependents kind qualifying_relative for Eli on the first line above | kind set to qualifying_child, no problem |
 | roles `Born May 5, 1990. Lena was born May 5, 2019, and lives with me.` | Lena's kind unknown: problem |
+| tax_add_dependent `{"name": "Me", "dob": "1987-05-01"}` after tax_start with that birth date | error |
+| tax_add_dependent `{"name": "Eli", "dob": "2017-03-03", "relationship": "son", "kind": "qualifying_relative"}` | kind qualifying_child |
+| tax_add_dependent `{"name": "Dora", "dob": "1960-05-05", "relationship": "mother"}` | kind qualifying_relative |

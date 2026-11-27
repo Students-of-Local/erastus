@@ -123,7 +123,16 @@ def add_dependent(args: dict, session: dict) -> dict:
     F._check(d, F.DEPENDENT, "dependent", errors)
     if errors:
         return {"error": "; ".join(errors)}
-    _facts(session).setdefault("dependents", []).append(d)
+    # docs/SPEC-extract.md rule 17: the same checks rule 16 makes on free text.
+    f = _facts(session)
+    mine = {f.get(p, {}).get("dob") for p in ("taxpayer", "spouse")} - {None}
+    if X._SELF_NAMES.search(str(d["name"] or "")) or d["dob"] in mine:
+        return {"error": "That is you or your spouse. A dependent is a child or relative you support; "
+                         "your own and your spouse's birth dates go in tax_start."}
+    kind = X._kind_from(str(d.get("relationship") or ""))
+    if kind:
+        d["kind"] = kind
+    f.setdefault("dependents", []).append(d)
     return _ok(session, f"dependent {d['name']}")
 
 
