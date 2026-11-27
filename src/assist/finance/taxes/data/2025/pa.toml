@@ -26,6 +26,16 @@ url = "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsan
 title = "2025 PA-40 Schedule O, Other Deductions"
 url = "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40o.pdf"
 
+[sources.wptc]
+title = "PA Department of Revenue, Working Pennsylvanians Tax Credit"
+url = "https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/personal-income-tax/working-pennsylvanians-tax-credit"
+
+[wptc]
+rate = "0.10"
+max = 805
+src = "wptc"
+at = "'The state credit equals 10 percent of your federal credit.' 'The maximum state credit is $805.' Refundable; 'beginning with the 2026 tax season'; the department calculates it (read 2026-11-27). $805 is 10 percent of the 2025 federal maximum EIC of $8,046, which ties it to 2025 returns."
+
 [rate]
 value = "0.0307"
 src = "pa40"

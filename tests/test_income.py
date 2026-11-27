@@ -116,16 +116,16 @@ def test_case8_single_extra_wages():
 def test_case9_hoh_credits_rise():
     r = call({}, "income_side_setaside", extra_income=3000, filing_status="hoh", age=32, wages=22000, children_under_17=2)
     c, totals = change(r)
-    assert (c["federal_income_tax"], c["self_employment_tax"], c["refundable_credits_lost"], c["pa_tax"], c["local_eit"]) == (0, 424, -118, 0, 50)
-    assert totals == (356, 11.9, 12, 360)
+    assert (c["federal_income_tax"], c["self_employment_tax"], c["refundable_credits_lost"], c["pa_tax"], c["local_eit"]) == (0, 424, -118, 30, 50)
+    assert totals == (386, 12.9, 13, 390)  # PA: WPTC falls from 715 to 685 as the EIC falls from 7152 to 6852
     assert levels(r, "Working Pennsylvanians") == ["review"]
 
 
 def test_case10_mfj_credits_phase_out():
     r = call({}, "income_side_setaside", extra_income=12000, filing_status="mfj", age=40, spouse_age=38, wages=45000, children_under_17=1)
     c, totals = change(r)
-    assert (c["federal_income_tax"], c["self_employment_tax"], c["refundable_credits_lost"], c["pa_tax"], c["local_eit"]) == (43, 1695, 2629, 368, 198)
-    assert totals == (4933, 41.1, 42, 5040)
+    assert (c["federal_income_tax"], c["self_employment_tax"], c["refundable_credits_lost"], c["pa_tax"], c["local_eit"]) == (43, 1695, 2629, 546, 198)  # PA: WPTC falls from 200 to 22 as the EIC falls from 2002 to 220
+    assert totals == (5111, 42.6, 43, 5160)
     assert levels(r, "Pennsylvania requires estimated payments") == ["review"]
 
 

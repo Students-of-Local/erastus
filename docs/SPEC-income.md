@@ -47,8 +47,8 @@ person qualifies for a benefit, and gives no advice beyond the math.
     1000 or more, else `info`; PA estimates at `review` when extra > 9500 (PA DOR: income not
     withheld above $9,500, $292 in tax), else `info`. Kind `wages`: `review` that the 2025
     qualified overtime deduction (Schedule 1-A Part III) is not modeled; `info` pointing to the
-    IRS Tax Withholding Estimator. When the with-extra return has an EITC or refundable credits
-    change, `review` that the PA Working Pennsylvanians Tax Credit is not modeled. Every
+    IRS Tax Withholding Estimator. The PA change includes the tax engine's Working
+    Pennsylvanians Tax Credit estimate (`pa.wptc_estimate`), and its `review` flag passes through. Every
     `refuse` and `review` flag from the tax engine's with-extra run is passed through (except the
     standing human-review note).
 12. If either compute is invalid, the tool returns `error` with the tax engine's messages.
@@ -91,8 +91,8 @@ Model tools (`tools.py`, session key `income`):
 | 6 | Compare with one offer; add "current" again with pay 16 | `error` (need 2); replacing keeps 2 offers, Current now yearly_pay `33280.00` |
 | 7 | single, age 35, wages 30000, extra 5000 self_employment | change: federal_income_tax 444, self_employment_tax 707, refundable_credits_lost 0, pa_tax 154, local_eit 83, local_services_tax 0; marginal_total 1388; marginal_percent 27.8; set_aside_percent 28; set_aside_dollars 1400; flags include federal estimates `review` (owes 1000 or more) citing irs.gov estimated taxes and Form 1040-ES, PA estimates `info` |
 | 8 | Same person, extra 5000 wages | federal_income_tax 600, social_security_medicare_withheld 383, pa_tax 154, local_eit 83; total 1220; 24.4; 25; 1250; overtime `review` flag |
-| 9 | hoh, age 32, wages 22000, 2 children, extra 3000 self_employment | federal_income_tax 0, self_employment_tax 424, refundable_credits_lost -118, pa_tax 0, local_eit 50; total 356; 11.9; 12; 360; WPTC `review` flag |
-| 10 | mfj, ages 40 and 38, wages 45000, 1 child, extra 12000 self_employment | federal_income_tax 43, self_employment_tax 1695, refundable_credits_lost 2629, pa_tax 368, local_eit 198; total 4933; 41.1; 42; 5040; PA estimates `review` |
+| 9 | hoh, age 32, wages 22000, 2 children, extra 3000 self_employment | federal_income_tax 0, self_employment_tax 424, refundable_credits_lost -118, pa_tax 30 (WPTC 715 to 685), local_eit 50; total 386; 12.9; 13; 390; WPTC `review` flag from the engine |
+| 10 | mfj, ages 40 and 38, wages 45000, 1 child, extra 12000 self_employment | federal_income_tax 43, self_employment_tax 1695, refundable_credits_lost 2629, pa_tax 546 (WPTC 200 to 22), local_eit 198; total 5111; 42.6; 43; 5160; PA estimates `review` |
 | 11 | use_tax_facts true with no `tax_facts` in session | `error` that says to use the taxes skill or give filing_status and age |
 | 12 | use_tax_facts true with the case 7 facts in session["tax_facts"] | same numbers as case 7; session facts unchanged |
 | 13 | extra 0; kind `crypto`; mfj without spouse_age; no filing_status | each `error` |

@@ -89,8 +89,20 @@ class PA:
             r.set("pa40.28", 0)
             r.set("pa40.29", -owed, "PA-40 Line 29: overpayment")
             r.set("pa40.30", -owed)
+        self.wptc()
         if not pa.get("use_tax"):
             r.flag("info", "pa_use_tax", "Ask about untaxed online or out-of-state purchases; PA use tax goes on Line 25.", "PA-40 instructions Line 25")
+
+    def wptc(self) -> None:
+        """Working Pennsylvanians Tax Credit: 10 percent of the federal EIC, at most $805,
+        refundable. The department computes it from the federal return; the 2025 PA-40 has no
+        line for it, so it is reported beside the return, not on Line 24."""
+        eic = self.r.get("f1040.27a")
+        if eic <= 0:
+            return
+        w = self.pa["wptc"]
+        self.r.set("pa.wptc_estimate", min(whole(D(eic) * D(w["rate"])), w["max"]), self.cite("wptc"))
+        self.r.flag("review", "pa_wptc", f"Working Pennsylvanians Tax Credit estimate ${self.r.get('pa.wptc_estimate')}: PA Revenue computes it from the federal EIC when the federal Form 1040 accompanies the PA-40. It is not on a PA-40 line, so confirm with myPATH or the department's calculator.", self.cite("wptc"))
 
     def schedule_o(self, per: dict) -> None:
         """PA Schedule O, Line 10: 529 tuition (up to $19,000 per beneficiary per taxpayer for

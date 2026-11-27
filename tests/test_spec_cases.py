@@ -111,3 +111,14 @@ def test_hand_checked_mfj_two_kids_and_side_business():
         "eit_tp.9": 627, "eit_sp.9": 205, "eit.16": 205,
     }
     assert {k: L[k] for k in expect} == expect
+
+
+def test_wptc_is_ten_percent_of_eic_capped():
+    out = compute(base(filing_status="hoh", dependents=[{"name": "K", "dob": "2015-01-01"}, {"name": "L", "dob": "2017-01-01"}, {"name": "M", "dob": "2019-01-01"}],
+                       w2=[{"box1": 20000, "box16": 20000, "box18": 20000}]))
+    L = out["lines"]
+    assert L["f1040.27a"] == 8046 and L["pa.wptc_estimate"] == 805
+    assert L["pa40.24"] == L["pa40.21"] == 614  # forgiveness only; the WPTC is not on Line 24
+    out = compute(base(filing_status="hoh", dependents=[{"name": "K", "dob": "2015-01-01"}], w2=[{"box1": 30000, "box16": 30000, "box18": 30000}]))
+    eic = out["lines"]["f1040.27a"]
+    assert out["lines"]["pa.wptc_estimate"] == int(eic * 0.10 + 0.5)

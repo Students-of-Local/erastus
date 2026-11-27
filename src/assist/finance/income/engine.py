@@ -109,7 +109,7 @@ def _totals(L: dict) -> dict:
         "federal_income_tax": g("f1040.22"),
         "self_employment_tax": g("f1040.23"),
         "refundable_credits": g("f1040.27a") + g("f1040.28") + g("f1040.29"),
-        "pa_tax": g("pa40.12") - g("pa40.21"),
+        "pa_tax": g("pa40.12") - g("pa40.21") - g("pa.wptc_estimate"),
         "local_eit": g("eit.9"),
         "local_services_tax": g("lst.owed"),
     }
@@ -173,9 +173,6 @@ def _setaside_flags(r1: dict, kind: str, extra: int, ch: dict) -> list[dict]:
                       "cite": f"{_url('i1040gi')} (Schedule 1-A, Part III No Tax on Overtime)"})
         flags.append({"level": "info", "message": "Extra wages usually have tax withheld. Check withholding with the IRS Tax Withholding Estimator.",
                       "cite": _url("withholding_estimator")})
-    if r1["lines"].get("f1040.27a", 0) or ch["refundable_credits"]:
-        flags.append({"level": "review", "message": "The PA Working Pennsylvanians Tax Credit (10 percent of the federal EITC) is not modeled, so the PA change shown can be off.",
-                      "cite": _url("pa_wptc")})
     for f in r1["flags"]:
         if f["code"] != "human_review" and f["level"] in ("refuse", "review"):
             flags.append({"level": f["level"], "message": f["message"], "cite": f.get("cite", "")})
