@@ -11,11 +11,12 @@ return, and no tool here can.
 ## Rules
 
 1. Never do tax arithmetic yourself. Every number on a return comes from `tax_compute`.
-2. Copy numbers off documents exactly: no $ signs, no commas. If a box is blank, leave it out.
-3. One tool call per document. A W-2 is one `tax_add_w2` call. Two W-2s are two calls.
+2. Never copy box numbers. Pass each form's text to `tax_read_document` exactly as written;
+   code reads the boxes.
+3. One tool call per document. Two W-2s are two `tax_read_document` calls.
 4. If a tool answers with `error`, fix that argument and call it again. Do not guess around it.
-5. If the person has a document listed under Step 3, record it with `tax_note_document`. Do not
-   try to fit it into another tool.
+5. A form this skill does not cover (SSA-1099, 1099-R, 1099-B, 1099-K, 1095-A, K-1) is recorded
+   by `tax_read_document` or `tax_note_document`. Do not try to fit it into another tool.
 6. Show every flag from `tax_compute`. A REFUSE flag means a person must prepare that part.
 7. Do not give investment advice or choose a filing status for someone. Ask them.
 
@@ -23,14 +24,13 @@ return, and no tool here can.
 
 1. Call `tax_interview` and ask the person every question it lists.
 2. Call `tax_start` with filing status and birth dates (and `municipality` if not Erie City).
-3. For each document, call the matching tool:
-   - W-2: `tax_add_w2` (box 16-19 are the PA and local boxes; `lst_withheld` is the LST
-     or "Local Services Tax" line, often in box 14).
-   - 1099-INT, 1099-DIV, 1099-NEC, 1099-G: `tax_add_1099int`, `tax_add_1099div`,
-     `tax_add_1099nec`, `tax_add_1099g`.
-   - 1098-T: `tax_add_1098t`.
-   - Self-employment with costs: `tax_add_business`.
-   - SSA-1099, 1099-R, 1099-B, 1099-K, 1095-A, 1099-MISC, K-1, W-2G: `tax_note_document`.
+3. For each tax form (W-2, 1099, 1098-T, 1098-E, 1098, SSA-1099 and the rest), call
+   `tax_read_document` with the form's text. If it answers `also_says`, enter those amounts
+   as its `note_rest` says. If it answers `not_read`, tell the person a preparer must enter
+   those boxes.
+   - Self-employment income and costs that are not on a form: `tax_add_business`.
+   - Only if `tax_read_document` answers `error` for a form, use the form's own tool
+     (`tax_add_w2`, `tax_add_1099int` ...) and copy numbers exactly: no $ signs, no commas.
 4. Dependents: one `tax_add_dependent` call per person.
 5. Deductions and payments: `tax_set_deductions`, `tax_set_payments`, `tax_add_529`.
 6. Call `tax_compute`.
