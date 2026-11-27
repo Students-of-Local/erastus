@@ -111,12 +111,15 @@ class PA:
         total = 0
         for o in self.people:
             own = 0
+            per_child: dict[str, int] = {}
             for c in pa.get("contributions_529", []):
                 if c.get("owner", "taxpayer") == o:
-                    amt = min(whole(c["amount"]), 19000)
-                    if whole(c["amount"]) > 19000:
-                        r.flag("info", "pa_529_cap", f"PA allows at most $19,000 per beneficiary per taxpayer for 2025 ({c.get('beneficiary', 'beneficiary')}).", "PA-40 instructions Line 10, IRC Section 529 Qualified Tuition Program Contributions")
-                    own += amt
+                    who = str(c.get("beneficiary", "beneficiary")).strip().lower()
+                    per_child[who] = per_child.get(who, 0) + whole(c["amount"])
+            for who, amt in per_child.items():
+                if amt > 19000:
+                    r.flag("info", "pa_529_cap", f"PA allows at most $19,000 per beneficiary per taxpayer for 2025 ({who}).", "PA-40 instructions Line 10, IRC Section 529 Qualified Tuition Program Contributions")
+                own += min(amt, 19000)
             own += whole(pa.get(f"hsa_{o}", 0)) + whole(pa.get(f"able_{o}", 0))
             own += min(whole(pa.get(f"student_loan_interest_{o}", 0)), 2500)
             if o == "taxpayer":

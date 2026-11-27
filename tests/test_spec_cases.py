@@ -122,3 +122,12 @@ def test_wptc_is_ten_percent_of_eic_capped():
     out = compute(base(filing_status="hoh", dependents=[{"name": "K", "dob": "2015-01-01"}], w2=[{"box1": 30000, "box16": 30000, "box18": 30000}]))
     eic = out["lines"]["f1040.27a"]
     assert out["lines"]["pa.wptc_estimate"] == int(eic * 0.10 + 0.5)
+
+
+def test_pa_529_cap_is_per_child_per_taxpayer():
+    """PA-40 instructions Line 10: at most $19,000 per beneficiary, per taxpayer, for 2025."""
+    w2 = [{"box1": 80000, "box16": 80000, "box18": 80000}]
+    two_entries_one_child = compute(base(w2=w2, pa={"contributions_529": [{"beneficiary": "Ann", "amount": 10000}, {"beneficiary": "ann", "amount": 10000}]}))
+    assert two_entries_one_child["lines"]["pa40.10"] == 19000
+    two_children = compute(base(w2=w2, pa={"contributions_529": [{"beneficiary": "Ann", "amount": 10000}, {"beneficiary": "Ben", "amount": 10000}]}))
+    assert two_children["lines"]["pa40.10"] == 20000
