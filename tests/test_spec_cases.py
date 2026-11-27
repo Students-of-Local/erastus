@@ -131,3 +131,10 @@ def test_pa_529_cap_is_per_child_per_taxpayer():
     assert two_entries_one_child["lines"]["pa40.10"] == 19000
     two_children = compute(base(w2=w2, pa={"contributions_529": [{"beneficiary": "Ann", "amount": 10000}, {"beneficiary": "Ben", "amount": 10000}]}))
     assert two_children["lines"]["pa40.10"] == 20000
+
+
+def test_required_fields_inside_lists_are_validation_errors_not_crashes():
+    out = compute(base(w2=[{"box1": 1000}], pa={"contributions_529": [{"beneficiary": "Ann"}]}))
+    assert out["outcome"] == "invalid" and "contributions_529[0].amount: required" in out["errors"][0]
+    out = compute(base(w2=[{"box1": 1000}], dependents=[{"name": "K"}]))
+    assert out["outcome"] == "invalid" and "dependents[0].dob: required" in out["errors"][0]

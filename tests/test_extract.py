@@ -1,0 +1,165 @@
+"""docs/SPEC-extract.md case table, plus every line of the eval cases."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from assist.finance.taxes import facts as F
+from assist.finance.taxes.extract import LINE_KINDS, SPECS, coerce, form_kind, merge, schema_for, split_documents
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_split():
+    assert split_documents("a\n\n  b  \n") == ["a", "b"]
+
+
+@pytest.mark.parametrize("line,kind", [
+    ("W-2 from X (mine): box 1 ...", "w2"), ("w 2 from X", "w2"), ("W2 from X", "w2"),
+    ("W-2G from casino", "unsupported:w-2g"), ("1099-INT from Bank", "f1099int"), ("1099 INT", "f1099int"),
+    ("1099-DIV from Vanguard", "f1099div"), ("1099-NEC from Flagship", "f1099nec"), ("1099-G from PA", "f1099g"),
+    ("1098-E from MOHELA", "deductions"), ("1098 mortgage interest statement", "deductions"),
+    ("1098-T from Gannon", "f1098t"), ("SSA-1099: box 5", "unsupported:ssa-1099"),
+    ("1099-R from Fidelity", "unsupported:1099-r"), ("1099-MISC from X", "unsupported:1099-misc"),
+    ("1095-A from Pennie", "unsupported:1095-a"), ("K-1 from LP", "unsupported:k-1"),
+    ("Property tax on my house: 38,500.00. 1098 mortgage interest 9,000.00.", None),
+    ("Single, born April 1, 1981, no dependents.", None),
+])
+def test_form_kind(line, kind):
+    assert form_kind(line) == kind
+
+
+def test_every_eval_line_classifies_as_expected():
+    """Each form line in the eval set gets the kind of the facts the case author wrote for it."""
+    for p in sorted((ROOT / "evals/tax/cases").glob("*.json")):
+        case = json.loads(p.read_text())
+        for line in split_documents(case["documents"]):
+            k = form_kind(line)
+            if k is None:
+                continue
+            if k.startswith("unsupported:"):
+                assert k.split(":", 1)[1] in [u.lower() for u in case["facts"].get("unsupported_documents", [])], (p.name, line)
+            elif k == "deductions":
+                assert case["facts"].get("deductions"), (p.name, line)
+            else:
+                assert case["facts"].get({"business": "businesses"}.get(k, k)), (p.name, line)
+
+
+def test_schemas_use_strings_for_numbers_and_dates():
+    w2 = schema_for("w2")["properties"]
+    assert w2["box1"] == {"type": "string"} and w2["owner"]["enum"] == ["taxpayer", "spouse"]
+    assert w2["box12"]["items"]["properties"]["amount"] == {"type": "string"}
+    me = schema_for("about_me")["properties"]
+    assert me["taxpayer"]["properties"]["dob"] == {"type": "string"}
+    assert me["taxpayer"]["properties"]["blind"] == {"type": "boolean"}
+    assert set(SPECS) >= set(LINE_KINDS) - {"none"}
+
+
+def test_coerce_numbers():
+    out, problems = coerce("w2", {"box1": "31,250.00", "box2": "$1,480", "box3": 31250})
+    assert out == {"box1": 31250.0, "box2": 1480.0, "box3": 31250} and problems == []
+    out, problems = coerce("w2", {"box1": "about 30k", "employer": ""})
+    assert out == {} and len(problems) == 1
+
+
+@pytest.mark.parametrize("dob", ["March 3, 2014", "3/3/2014", "Mar 3, 2014", "2014-03-03"])
+def test_coerce_dates(dob):
+    out, _ = coerce("about_me", {"taxpayer": {"dob": dob}, "dependents": [{"name": "Cal", "months_lived": "12"}]})
+    assert out == {"taxpayer": {"dob": "2014-03-03"}, "dependents": [{"name": "Cal", "months_lived": 12}]}
+
+
+def test_merge():
+    f = merge([
+        ("about_me", {"filing_status": "mfj", "taxpayer": {"dob": "1958-03-01"}}),
+        ("about_me", {"spouse": {"dob": "1959-11-11"}, "filing_status": "single"}),
+        ("about_me", {"dependents": [{"name": "Eli", "dob": "2017-03-03"}]}), ("about_me", {"dependents": [{"name": "eli"}]}),
+        ("w2", {"box1": 1.0}), ("w2", {"box1": 2.0}), ("business", {"gross_receipts": 5.0}),
+        ("deductions", {"student_loan_interest": 800.0}), ("deductions", {"student_loan_interest": 1960.0}),
+        ("pa", {"contributions_529": [{"beneficiary": "Rose", "amount": 4000.0}]}),
+        ("pa", {"contributions_529": [{"beneficiary": "Finn", "amount": 2500.0}]}),
+        ("unsupported:ssa-1099", {}), ("unsupported:ssa-1099", {}), ("payments", {}),
+    ])
+    assert f["filing_status"] == "mfj" and f["spouse"] == {"dob": "1959-11-11"}
+    assert f["dependents"] == [{"name": "Eli", "dob": "2017-03-03"}]
+    assert [w["box1"] for w in f["w2"]] == [1.0, 2.0] and f["businesses"] == [{"gross_receipts": 5.0}]
+    assert f["deductions"] == {"student_loan_interest": 2760.0}
+    assert [c["beneficiary"] for c in f["pa"]["contributions_529"]] == ["Rose", "Finn"]
+    assert f["unsupported_documents"] == ["ssa-1099"] and "payments" not in f
+    assert F.validate(f) == []
+
+
+from assist.finance.taxes.extract import LIST_KINDS, coverage, keep, line_coverage, read_form, verify  # noqa: E402
+
+IGNORE = {"employer", "payer", "school", "student", "work_municipality"}
+
+
+def _norm(item: dict) -> dict:
+    out = {k: v for k, v in item.items() if k not in IGNORE and v not in (0, False)}  # absent means 0 or false
+    out.setdefault("owner", "taxpayer")
+    return {k: (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in out.items()}
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "evals/tax/cases").glob("*.json")), ids=lambda p: p.stem)
+def test_read_form_matches_case_facts(path):
+    """Code alone reads every labeled form in the eval set exactly as the case author entered it."""
+    case = json.loads(path.read_text())
+    got: dict = {}
+    for line in split_documents(case["documents"]):
+        r = read_form(line)
+        if r["kind"] in LIST_KINDS:
+            assert r["unread"] == [] and r["problems"] == [], (line, r)
+            got.setdefault(LIST_KINDS[r["kind"]], []).append(r["facts"])
+        elif r["kind"] == "deductions":
+            for k, v in r["facts"].items():
+                assert case["facts"]["deductions"][k] == v, (line, k)
+    for key in ("w2", "f1099int", "f1099div", "f1099nec", "f1099g"):
+        want = [_norm(i) for i in case["facts"].get(key, [])]
+        have = [_norm(i) for i in got.get(key, [])]
+        if key == "w2":
+            for w in want:
+                w.pop("box20", None)  # case authors leave box 20 out; the engine defaults to the residence
+            for h in have:
+                h.pop("box20", None)
+        assert have == want, (key, have, want)
+    for want, have in zip(case["facts"].get("f1098t", []), got.get("f1098t", [])):
+        for k in ("box1", "box5"):
+            assert float(want.get(k, 0)) == float(have.get(k, 0))
+
+
+def test_read_form_unread_and_problems():
+    base = "W-2 from X (mine): box 1 wages 100.00; "
+    assert read_form(base + "box 10 dependent care benefits 3,000.00.")["unread"] == ["W-2 box 10 (X): dependent care benefits 3,000.00"]
+    assert read_form(base + "box 15 state OH.")["unread"][0].startswith("W-2 box 15")
+    assert read_form(base + "box 14 union dues 300.00.")["unread"][0].startswith("W-2 box 14")
+    assert read_form("W-2 from X (mine): box 2 federal income tax withheld 5.00.")["problems"] == ["W-2 box 1 missing"]
+    assert read_form(base + "box 13 statutory employee checked.")["facts"]["statutory_employee"] is True
+
+
+def test_verify_numbers_names_and_flags():
+    line = "Our property tax bills: county 2,000.00, city 1,400.00 and school 3,000.00. We gave 3,100.00."
+    obj, problems = verify("deductions", {"real_estate_tax": 6400.0, "charity_cash": 3100.0}, line)
+    assert obj == {"real_estate_tax": 6400.0, "charity_cash": 3100.0} and problems == []
+    obj, problems = verify("deductions", {"charity_cash": 3200.0}, line)
+    assert obj == {} and len(problems) == 1
+    obj, _ = verify("about_me", {"taxpayer": {"dob": "1980-06-30", "blind": True}}, "Me: born June 30, 1980.")
+    assert obj == {"taxpayer": {"dob": "1980-06-30"}}
+    obj, problems = verify("pa", {"contributions_529": [{"beneficiary": "Rosa", "amount": 4000.0}]}, "I put 4,000.00 in Rose's 529.")
+    assert obj == {} and len(problems) == 1
+
+
+def test_coverage():
+    assert line_coverage([{}], "I spent $340 on classroom supplies") != []
+    assert line_coverage([{}, {"educator_expenses_taxpayer": 340.0}], "I spent $340 on classroom supplies") == []
+    assert line_coverage([{}], "Single, born April 1, 1981, no dependents.") == []
+    assert not keep("business", {"name": "Web design"}) and keep("business", {"gross_receipts": 5.0})
+    line = "Kids: Ava born June 6, 2012, Ben born October 10, 2015, Cy born December 12, 2020."
+    assert coverage("about_me", {"dependents": [{"dob": "2012-06-06"}, {"dob": "2015-10-10"}]}, line) != []
+
+
+def test_verify_never_builds_amounts_from_dates():
+    line = "Me: born January 1, 1983. Wife: born May 5, 1984. Kids: Rose born 2013-03-03 and Finn born 2016-06-16."
+    obj, problems = verify("pa", {"contributions_529": [{"beneficiary": "Rose", "amount": 4000.0}]}, line)
+    assert obj == {} and len(problems) == 1
+    obj, problems = verify("business", {"business_miles": 3200.0, "home_office_sqft": 150.0}, "I drove 3,200 business miles. My office is 150 square feet.")
+    assert obj == {"business_miles": 3200.0, "home_office_sqft": 150.0} and problems == []

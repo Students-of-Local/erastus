@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from assist.finance.taxes import facts as F  # noqa: E402
+from assist.finance.taxes import extract as X  # noqa: E402
 from assist.finance.taxes import tools as T  # noqa: E402
 from assist.finance.taxes.engine import compute  # noqa: E402
 
@@ -156,6 +157,103 @@ def run_v2(model, case):
     return {}, {"turns": 2, "tries": tries}
 
 
+CLASSIFY = ("Which kinds of tax facts does this line give? about_me: filing status, birth dates, spouse, children "
+            "or dependents, where I live. business: self-employment income and expenses. deductions: mortgage "
+            "interest, property tax, charity, medical, student loan interest, classroom supplies. payments: "
+            "estimated tax payments. pa: Pennsylvania 529 college savings. none: no facts, such as 'No other income'.")
+TOP_KIND = {"w2": "w2", "f1099int": "f1099int", "f1099div": "f1099div", "f1099nec": "f1099nec", "f1099g": "f1099g",
+            "f1098t": "f1098t", "businesses": "business", "deductions": "deductions", "payments": "payments", "pa": "pa",
+            "filing_status": "about_me", "taxpayer": "about_me", "spouse": "about_me", "dependents": "about_me",
+            "local": "about_me", "main_home_us": "about_me"}
+
+
+def _extract(model, kind, text, feedback=""):
+    """One model call for one kind on one piece of text, then coerce, verify and coverage (SPEC rules 5, 9, 10)."""
+    system = X.HINTS[kind] + " Copy numbers exactly as written. Dates as written. Leave out anything not stated."
+    msgs = [{"role": "system", "content": system}, {"role": "user", "content": text + feedback}]
+    out = chat(model, msgs, fmt=X.schema_for(kind), num_predict=600)["message"].get("content", "")
+    try:
+        obj = json.loads(out)
+    except json.JSONDecodeError:
+        obj = {}
+    obj, p1 = X.coerce(kind, obj)
+    obj, p2 = X.verify(kind, obj, text)
+    return obj, p1 + p2 + X.coverage(kind, obj, text)
+
+
+def _checked(model, kind, text):
+    """Rule 11: retry once with the problems; a problem that survives makes the return stop for a person."""
+    obj, problems = _extract(model, kind, text)
+    if problems:
+        obj, problems = _extract(model, kind, text, "\n\nCheck again. Problems with your last answer: " + "; ".join(problems))
+    return obj, problems
+
+
+def run_v3(model, case):
+    """docs/SPEC-extract.md: code reads labeled forms; the model reads only free text, and every value it
+    gives is checked against the text. Anything not read reliably stops the return for a person."""
+    pieces, log, unread = [], [], []
+    for line in X.split_documents(case["documents"]):
+        r = X.read_form(line)
+        kind = r["kind"]
+        if kind.startswith("unsupported:"):
+            pieces.append((kind, {}))
+            log.append({"line": line[:60], "kind": kind, "by": "code"})
+            continue
+        if kind:
+            unread += [X.unreadable(u) for u in r["unread"]] + [X.unreadable(f"{p}: {line}") for p in r["problems"]]
+            facts = r["facts"]
+            if r["rest"]:
+                note_kind = "f1098t_notes" if kind == "f1098t" else "deductions"
+                obj, problems = _checked(model, note_kind, r["rest"])
+                unread += [X.unreadable(f"{p}: {r['rest']}") for p in problems]
+                facts = {**obj, **facts} if kind == "f1098t" else facts
+                if kind == "deductions" and obj:
+                    pieces.append(("deductions", {k: v for k, v in obj.items() if k not in facts}))
+                log.append({"line": line[:60], "kind": note_kind, "by": "model", "problems": problems})
+            pieces.append((kind, facts))
+            log.append({"line": line[:60], "kind": kind, "by": "code", "unread": r["unread"], "problems": r["problems"]})
+            continue
+        out = chat(model, [{"role": "system", "content": CLASSIFY}, {"role": "user", "content": line}],
+                   fmt=X.classifier_schema(), num_predict=60)["message"].get("content", "")
+        try:
+            kinds = [k for k in json.loads(out).get("kinds", []) if k in X.LINE_KINDS]
+        except (json.JSONDecodeError, AttributeError):
+            kinds = []
+        if not kinds:
+            unread.append(X.unreadable(line))
+        got = []
+        for k in dict.fromkeys(kinds):
+            if k == "none":
+                continue
+            obj, problems = _checked(model, k, line)
+            unread += [X.unreadable(f"{p}: {line}") for p in problems]
+            if X.keep(k, obj):
+                got.append((k, obj))
+            log.append({"line": line[:60], "kind": k, "by": "model", "problems": problems})
+        if "none" not in kinds and X.line_coverage([o for _, o in got], line):
+            unread.append(X.unreadable(f"no amount from the text was read: {line}"))
+        pieces += got
+    facts = X.merge(pieces)
+    if unread:
+        facts.setdefault("unsupported_documents", []).extend(unread)
+    res = compute(copy.deepcopy(facts))
+    turns = 1
+    if res["outcome"] == "invalid":
+        turns = 2
+        fb = "\n\nYour last answer had these errors; fix them: " + "; ".join(res["errors"])[:1500]
+        lines = [ln for ln in X.split_documents(case["documents"]) if X.form_kind(ln) is None]
+        redo = [(k, o) for k, o in pieces if k != "about_me"]
+        for ln in lines[:2]:
+            obj, problems = _extract(model, "about_me", ln, fb)
+            if obj and not problems:
+                redo.append(("about_me", obj))
+        facts = X.merge(redo)
+        if unread:
+            facts.setdefault("unsupported_documents", []).extend(unread)
+        res = compute(copy.deepcopy(facts))
+    return res.get("lines", {}), {"turns": turns, "pieces": log, "facts": facts, "errors": res.get("errors"), "outcome": res["outcome"]}
+
 def _drop_empty(x):
     if isinstance(x, dict):
         return {k: _drop_empty(v) for k, v in x.items() if v not in (None, "", [], {})}
@@ -167,7 +265,7 @@ def _drop_empty(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
-    ap.add_argument("--variant", required=True, choices=["baseline", "v0", "v1", "v2"])
+    ap.add_argument("--variant", required=True, choices=["baseline", "v0", "v1", "v2", "v3"])
     ap.add_argument("--cases", default=str(ROOT / "evals/tax/cases"))
     ap.add_argument("--only", default="", help="comma-separated case ids")
     ap.add_argument("--limit", type=int, default=0)
@@ -200,6 +298,8 @@ def main():
                     lines, info = run_baseline(a.model, case)
                 elif a.variant == "v2":
                     lines, info = run_v2(a.model, case)
+                elif a.variant == "v3":
+                    lines, info = run_v3(a.model, case)
                 else:
                     lines, info = run_tools(a.model, case, guided=a.variant == "v1")
             except Exception as e:  # a crashed or timed-out call scores as a failure, not a stop

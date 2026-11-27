@@ -43,6 +43,8 @@ class Federal:
         r, f = self.r, self.f
         for doc in f["unsupported_documents"]:
             why = UNSUPPORTED.get(doc.lower())
+            if doc.startswith("could not read: "):
+                why = (f"This could not be read reliably ({doc[16:]}); a person must enter it", "docs/SPEC-extract.md rule 11")
             msg, at = why if why else (f"Document {doc} is not covered by this skill", "SPEC section 2")
             r.flag("refuse", f"unsupported:{doc.lower()}", msg + ". A person must prepare this part.", at)
         for w in f["w2"]:

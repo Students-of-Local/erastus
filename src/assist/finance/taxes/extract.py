@@ -1,0 +1,430 @@
+"""Turn document text into tax facts one document at a time (docs/SPEC-extract.md).
+
+The code splits the text, reads each form title, parses numbers and dates, and merges. A model
+only fills a small schema for one document, so it cannot split a W-2 or drop a form, and a
+number grammar cannot cut "31,250.00" off at the comma. Rule numbers refer to the spec.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+from datetime import datetime
+
+from . import facts as F
+
+LIST_KINDS = {"w2": "w2", "f1099int": "f1099int", "f1099div": "f1099div", "f1099nec": "f1099nec",
+              "f1099g": "f1099g", "f1098t": "f1098t", "business": "businesses"}
+LINE_KINDS = ("about_me", "business", "deductions", "payments", "pa", "none")
+ABOUT_ME = {"filing_status": F.STATUSES, "taxpayer": F.PERSON, "spouse": F.PERSON, "dependents": [F.DEPENDENT],
+            "local": F.LOCAL, "main_home_us": F.BOOL}
+SPECS = {"w2": F.W2, "f1099int": F.F1099INT, "f1099div": F.F1099DIV, "f1099nec": F.F1099NEC, "f1099g": F.F1099G,
+         "f1098t": F.F1098T, "business": F.BUSINESS, "deductions": F.DEDUCTIONS, "payments": F.PAYMENTS,
+         "pa": F.PA, "about_me": ABOUT_ME,
+         "f1098t_notes": {k: F.F1098T[k] for k in ("half_time", "graduate", "aotc_years_claimed", "completed_four_years", "felony_drug")}}
+BOX12 = [{"code": F.STR, "amount": F.NUM}]
+
+# Rule 2, most specific first. "1098" alone is the mortgage interest statement.
+_TITLES = [
+    (r"W-?2G", "unsupported:w-2g"), (r"W-?2", "w2"),
+    (r"SSA-?1099", "unsupported:ssa-1099"),
+    (r"1099-?INT", "f1099int"), (r"1099-?DIV", "f1099div"), (r"1099-?NEC", "f1099nec"),
+    (r"1099-?MISC", "unsupported:1099-misc"), (r"1099-?R", "unsupported:1099-r"),
+    (r"1099-?B", "unsupported:1099-b"), (r"1099-?K", "unsupported:1099-k"), (r"1099-?G", "f1099g"),
+    (r"1098-?T", "f1098t"), (r"1098-?E", "deductions"), (r"1098", "deductions"),
+    (r"1095-?A", "unsupported:1095-a"), (r"K-?1", "unsupported:k-1"),
+]
+_TITLE_RE = [(re.compile(r"\s*" + p.replace("-?", r"(?:\s*-\s*|\s+)?") + r"\b", re.I), k) for p, k in _TITLES]
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
+_DATE_FORMATS = ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%m/%d/%Y", "%B %d %Y", "%b %d %Y")
+
+HINTS = {
+    "w2": "One Form W-2. Copy each box exactly as written. owner is spouse only for the spouse's W-2. "
+          "Box 14 LST goes in lst_withheld. Box 20 locality name goes in box20.",
+    "f1099int": "One Form 1099-INT. Copy each box exactly as written.",
+    "f1099div": "One Form 1099-DIV. Copy each box exactly as written.",
+    "f1099nec": "One Form 1099-NEC. Copy each box exactly as written.",
+    "f1099g": "One Form 1099-G. Box 1 is unemployment compensation. Copy each box exactly as written.",
+    "f1098t": "One Form 1098-T. student is taxpayer for me, spouse for my spouse, or the dependent's name. "
+              "graduate is true for a graduate student. half_time is true for at least half time.",
+    "f1098t_notes": "Notes about one student on Form 1098-T. aotc_years_claimed is how many earlier years an "
+                    "education credit was claimed for this student (0 if never). Leave out anything not stated.",
+    "business": "One self-employment business: gross_receipts and each expense by name. business_miles is miles "
+                "driven for business. home_office_sqft is the home office size in square feet.",
+    "deductions": "Deductions only: mortgage_interest, real_estate_tax (property tax), charity_cash, medical, "
+                  "student_loan_interest (Form 1098-E box 1), educator_expenses_taxpayer (classroom supplies).",
+    "payments": "Estimated tax payments only, as yearly totals.",
+    "pa": "Pennsylvania items only. Each 529 contribution goes in contributions_529 with owner and beneficiary.",
+    "about_me": "Filing status code: single, mfj (married filing jointly), mfs, hoh (head of household) or qss. "
+                "taxpayer is me and spouse is my spouse. Each child or relative I support is one dependent with "
+                "name and dob; kind is qualifying_relative for a parent or other adult relative. blind is true "
+                "only if stated. can_be_claimed is true only if someone can claim me.",
+}
+
+
+def split_documents(text: str) -> list[str]:
+    """Rule 1."""
+    return [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+
+def form_kind(line: str) -> str | None:
+    """Rule 2."""
+    for rx, kind in _TITLE_RE:
+        if rx.match(line):
+            return kind
+    return None
+
+
+def classifier_schema() -> dict:
+    """Rule 3."""
+    return {"type": "object", "properties": {"kinds": {"type": "array", "items": {"type": "string", "enum": list(LINE_KINDS)},
+            "minItems": 1, "maxItems": 3}}, "required": ["kinds"], "additionalProperties": False}
+
+
+def _json_schema(spec):
+    if isinstance(spec, dict):
+        return {"type": "object", "properties": {k: _json_schema(v) for k, v in spec.items()}, "additionalProperties": False}
+    if isinstance(spec, list):
+        return {"type": "array", "items": _json_schema(spec[0])}
+    if isinstance(spec, tuple):
+        return {"type": "string", "enum": list(spec)}
+    if spec == F.BOOL:
+        return {"type": "boolean"}
+    if spec in (F.NUM, F.INT, F.DATE, F.STR):
+        return {"type": "string"}
+    return _json_schema(BOX12)  # W-2 box 12: "list of {code, amount}"
+
+
+def schema_for(kind: str) -> dict:
+    """Rule 4."""
+    return _json_schema(SPECS[kind])
+
+
+def _num(v, whole: bool):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return int(v) if whole and float(v).is_integer() else (None if whole else v)
+    s = re.sub(r"[\s$,]", "", str(v))
+    if not _NUMBER.fullmatch(s):
+        return None
+    if whole:
+        return int(s) if "." not in s else (int(float(s)) if float(s).is_integer() else None)
+    return float(s)
+
+
+def _date(v):
+    s = re.sub(r"\s+", " ", str(v).strip())
+    for fmt in _DATE_FORMATS:
+        try:
+            return datetime.strptime(s, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _coerce(v, spec, path, problems):
+    if isinstance(spec, dict):
+        if not isinstance(v, dict):
+            problems.append(f"{path}: expected an object")
+            return None
+        out = {}
+        for k, x in v.items():
+            if k in spec:
+                c = _coerce(x, spec[k], f"{path}.{k}", problems)
+                if c not in (None, "", [], {}):
+                    out[k] = c
+        return out
+    if isinstance(spec, list):
+        if not isinstance(v, list):
+            return None
+        items = [_coerce(x, spec[0], f"{path}[{i}]", problems) for i, x in enumerate(v)]
+        return [x for x in items if x not in (None, "", [], {})]
+    if v in (None, ""):
+        return None
+    if isinstance(spec, tuple):
+        return v if v in spec else problems.append(f"{path}: {v!r} is not one of {list(spec)}")
+    if spec == F.BOOL:
+        return v if isinstance(v, bool) else None
+    if spec in (F.NUM, F.INT):
+        n = _num(v, spec == F.INT)
+        if n is None:
+            problems.append(f"{path}: {v!r} is not a number")
+        return n
+    if spec == F.DATE:
+        d = _date(v)
+        if d is None:
+            problems.append(f"{path}: {v!r} is not a date")
+        return d
+    if spec == F.STR:
+        return str(v).strip()
+    return _coerce(v, BOX12, path, problems)
+
+
+def coerce(kind: str, obj) -> tuple[dict, list[str]]:
+    """Rule 5. Returns the facts for this kind and the problems found."""
+    problems: list[str] = []
+    out = _coerce(obj, SPECS[kind], kind, problems) or {}
+    return out, problems
+
+
+def _add_numbers(dst: dict, src: dict) -> None:
+    for k, v in src.items():
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(dst.get(k), (int, float)):
+            dst[k] = dst[k] + v
+        elif isinstance(v, list):
+            dst.setdefault(k, []).extend(copy.deepcopy(v))
+        else:
+            dst.setdefault(k, v)
+
+
+def merge(pieces: list[tuple[str, dict]]) -> dict:
+    """Rule 6."""
+    f: dict = {}
+    names: set[tuple] = set()
+    for kind, obj in pieces:
+        if kind.startswith("unsupported:"):
+            form = kind.split(":", 1)[1]
+            if form not in f.setdefault("unsupported_documents", []):
+                f["unsupported_documents"].append(form)
+        elif kind in LIST_KINDS:
+            if obj:
+                f.setdefault(LIST_KINDS[kind], []).append(copy.deepcopy(obj))
+        elif kind in ("deductions", "payments", "pa"):
+            _add_numbers(f.setdefault(kind, {}), obj)
+        elif kind == "about_me":
+            for k, v in obj.items():
+                if k == "dependents":
+                    for d in v:
+                        name = str(d.get("name", "")).strip().lower()
+                        key = (name, d.get("dob"))
+                        if key in names or (not d.get("dob") and any(n == name for n, _ in names)):
+                            continue  # the same child restated, or named again without a birth date
+                        names.add(key)
+                        f.setdefault("dependents", []).append(copy.deepcopy(d))
+                elif isinstance(v, dict):
+                    tgt = f.setdefault(k, {})
+                    for kk, vv in v.items():
+                        tgt.setdefault(kk, vv)
+                else:
+                    f.setdefault(k, v)
+    for k in ("deductions", "payments", "pa"):
+        if f.get(k) == {}:
+            del f[k]
+    return f
+
+
+# ---------------------------------------------------------------- reliability (rules 8 to 11)
+
+_MONEY = re.compile(r"\$?\d[\d,]*(?:\.\d+)?")
+_BOX = re.compile(r"\bbox\s+(\d+[a-z]?)\b(.*?)(?=;|\.(?:\s|$)|\bbox\s+\d+[a-z]?\b|$)", re.I | re.S)
+_MONEY_SHAPED = re.compile(r"\$\d|\b\d{1,3}(?:,\d{3})+\b|\b\d+\.\d{2}\b")
+_MONEY_SHAPED_TOKEN = re.compile(r"\$\d[\d,]*(?:\.\d{2})?|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b|\b\d+\.\d{2}\b")
+_ANY_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2},? \d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
+_SPOUSE = re.compile(r"\b(spouse|husband|wife)", re.I)
+_FULL_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\b|\b\d{4}-\d{2}-\d{2}\b")
+BOXES = {
+    "w2": {**{str(i): f"box{i}" for i in (1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19)}},
+    "f1099int": {str(i): f"box{i}" for i in (1, 2, 3, 4, 8)},
+    "f1099div": {b: f"box{b}" for b in ("1a", "1b", "2a", "4", "12")},
+    "f1099nec": {"1": "box1", "4": "box4"},
+    "f1099g": {"1": "box1", "2": "box2", "4": "box4"},
+    "f1098t": {"1": "box1", "5": "box5"},
+}
+KEY_BOX = {"w2": ("box1",), "f1099int": ("box1",), "f1099div": ("box1a",), "f1099nec": ("box1",),
+           "f1099g": ("box1", "box2"), "f1098t": ("box1", "box5")}
+NAME_FIELDS = ("name", "beneficiary", "employer", "payer", "school")
+TRUE_WORDS = {"blind": r"blind", "can_be_claimed": r"claim", "full_time_student": r"student", "disabled": r"disab",
+              "graduate": r"(?<!under)graduate", "half_time": r"half", "felony_drug": r"felony"}
+
+
+def money_amounts(text: str) -> list[float]:
+    out = []
+    for m in _MONEY.finditer(text):
+        s = m.group().replace("$", "").replace(",", "")
+        try:
+            out.append(float(s))
+        except ValueError:
+            continue
+    return out
+
+
+def _amount(seg: str):
+    found = money_amounts(seg)
+    return found[-1] if found else None
+
+
+def read_form(line: str) -> dict:
+    """Rule 8. Returns kind, facts (the piece for merge), unread boxes, problems and rest."""
+    kind = form_kind(line) or ""
+    out = {"kind": kind, "facts": {}, "unread": [], "problems": [], "rest": ""}
+    if not kind or kind.startswith("unsupported:"):
+        return out
+    title = line.split(":", 1)[0]
+    m = re.search(r"\bfrom\s+(.+?)\s*(?:\(|:|$)", title, re.I)
+    form = "1098-E" if re.match(r"\s*1098\s*-?\s*E", line, re.I) else ("1098" if kind == "deductions" else kind)
+    label = {"w2": "W-2", "f1099int": "1099-INT", "f1099div": "1099-DIV", "f1099nec": "1099-NEC", "f1099g": "1099-G", "f1098t": "1098-T"}.get(form, form)
+    facts: dict = {}
+    if kind in ("w2", "f1099int", "f1099div", "f1099nec", "f1099g"):
+        facts["owner"] = "spouse" if _SPOUSE.search(title) else "taxpayer"
+        if m:
+            facts["employer" if kind == "w2" else "payer"] = m.group(1).strip()
+    elif kind == "f1098t":
+        facts["student"] = "spouse" if _SPOUSE.search(title) else "taxpayer"
+        if m:
+            facts["school"] = m.group(1).strip()
+    rest = line
+    for b in _BOX.finditer(line):
+        box, seg = b.group(1).lower(), b.group(2).strip(" ;.,")
+        rest = rest.replace(b.group(0), " ")
+        amt = _amount(re.sub(r"\bcode\s+[A-Z]{1,2}\b", "", seg, flags=re.I))
+        checked = bool(re.search(r"\bchecked\b", seg, re.I))
+        where = f"{label} box {box}" + (f" ({facts.get('employer') or facts.get('payer') or facts.get('school')})" if m else "")
+        if kind == "deductions":
+            if box == "1" and amt is not None:
+                facts["student_loan_interest" if form == "1098-E" else "mortgage_interest"] = amt
+            elif amt or checked:
+                out["unread"].append(f"{where}: {seg}")
+            continue
+        if box in BOXES[kind]:
+            if amt is not None:
+                facts[BOXES[kind][box]] = amt
+            continue
+        if kind == "w2" and re.fullmatch(r"12[a-d]?", box):
+            code = re.search(r"\bcode\s+([A-Z]{1,2})\b", seg, re.I)
+            if code and amt is not None:
+                facts.setdefault("box12", []).append({"code": code.group(1).upper(), "amount": amt})
+            else:
+                out["unread"].append(f"{where}: {seg}")
+        elif kind == "w2" and box == "14":
+            if re.search(r"\bLST\b|local services", seg, re.I) and amt is not None:
+                facts["lst_withheld"] = amt
+            elif amt or checked:
+                out["unread"].append(f"{where}: {seg}")
+        elif kind == "w2" and box == "15":
+            if not re.fullmatch(r"(state\s+)?PA\b.*", seg, re.I):
+                out["unread"].append(f"{where}: {seg}")
+        elif kind == "w2" and box == "20":
+            facts["box20"] = re.sub(r"^locality\s+name\s+", "", seg, flags=re.I).strip()
+        elif kind == "w2" and box == "13":
+            if re.search(r"statutory", seg, re.I):
+                facts["statutory_employee"] = True
+        elif kind == "f1098t" and box in ("8", "9"):
+            if checked:
+                facts["half_time" if box == "8" else "graduate"] = True
+        elif amt or checked:
+            out["unread"].append(f"{where}: {seg}")
+    need = KEY_BOX.get(kind, ())
+    if kind == "deductions":
+        if not facts:
+            out["problems"].append(f"{label} box 1 missing")
+    elif need and not any(k in facts for k in need):
+        out["problems"].append(f"{label} box {need[0][3:]} missing")
+    out["facts"] = facts
+    rest = re.sub(r"\s+", " ", rest)
+    if kind == "deductions":
+        out["rest"] = re.sub(r"^[^:]*:\s*", "", rest).strip(" ;.")
+    elif kind == "f1098t":
+        out["rest"] = re.sub(r"\s*:\s*[;., ]*", ": ", rest, count=1).strip(" ;.")
+    return out
+
+
+def _sums(amounts: list[float], limit: int = 4) -> set[float]:
+    """Every sum of one to `limit` amounts, to the cent."""
+    found: set[float] = set()
+    vals = amounts[:16]
+
+    def walk(i, k, total):
+        if k:
+            found.add(round(total, 2))
+        if k == limit:
+            return
+        for j in range(i, len(vals)):
+            walk(j + 1, k + 1, total + vals[j])
+    walk(0, 0, 0.0)
+    return found
+
+
+_BAD = object()
+
+
+def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
+    """Rule 9. Returns the object with unsupported values removed, and the problems."""
+    problems: list[str] = []
+    plain = _ANY_DATE.sub(" ", line)  # digits inside a date are never amounts
+    allowed = set(round(a, 2) for a in money_amounts(plain)) | _sums(money_amounts(" ".join(m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain))))
+    low = line.lower()
+
+    def check(v, spec, path, item=False):
+        if isinstance(spec, dict):
+            out = {}
+            for k, x in v.items():
+                c = check(x, spec.get(k), f"{path}.{k}")
+                if c is _BAD and item:
+                    return _BAD  # a list item never survives without one of its values
+                if c is _BAD:
+                    continue
+                if c not in (None, "", [], {}):
+                    out[k] = c
+            return out
+        if isinstance(spec, list):
+            items = (check(i, spec[0], f"{path}[{n}]", item=True) for n, i in enumerate(v))
+            return [x for x in items if x is not _BAD and x not in (None, "", [], {})]
+        key = path.rsplit(".", 1)[-1]
+        if spec in (F.NUM, F.INT) and not isinstance(v, bool):
+            if round(float(v), 2) not in allowed and not (spec == F.INT and key in ("months_lived", "aotc_years_claimed")):
+                problems.append(f"{path}: {v} is not in the text")
+                return _BAD
+            return v
+        if spec == F.DATE:
+            if str(v)[:4] not in line:
+                problems.append(f"{path}: {v} is not in the text")
+                return _BAD
+            return v
+        if spec == F.BOOL:
+            if v is True and key in TRUE_WORDS and not re.search(TRUE_WORDS[key], low):
+                return None
+            return v
+        if spec == F.STR:
+            if key in NAME_FIELDS and kind != "business" and ".dependents[" not in path and str(v).lower() not in low:
+                problems.append(f"{path}: {v!r} is not in the text")
+                return _BAD  # a misnamed item is dropped whole, never kept without its name
+            return v if re.search(r"[A-Za-z0-9]", str(v)) else None
+        return v
+    out = check(obj, SPECS[kind], kind)
+    return ({} if out is _BAD or not out else out), problems
+
+
+def _numbers(v) -> set[float]:
+    if isinstance(v, dict):
+        return set().union(*(_numbers(x) for x in v.values())) if v else set()
+    if isinstance(v, list):
+        return set().union(*(_numbers(x) for x in v)) if v else set()
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return {round(float(v), 2)}
+    return set()
+
+
+def coverage(kind: str, obj: dict, line: str) -> list[str]:
+    """Rule 10, the per-piece part: birth dates in an about_me line."""
+    if kind != "about_me":
+        return []
+    want = len(_FULL_DATE.findall(line))
+    got = sum(1 for p in ("taxpayer", "spouse") if obj.get(p, {}).get("dob")) + sum(1 for d in obj.get("dependents", []) if d.get("dob"))
+    return [f"about_me: the text has {want} birth dates and {got} were read"] if got < want else []
+
+
+def line_coverage(objs: list[dict], line: str) -> list[str]:
+    """Rule 10, the per-line part: a line with money-shaped amounts must have one of them read."""
+    if _MONEY_SHAPED.search(line) and not any(_numbers(o) for o in objs):
+        return ["no amount from the text was read"]
+    return []
+
+
+def keep(kind: str, obj: dict) -> bool:
+    """Rule 11: an object that is empty after checks, or a business with no numbers, is dropped."""
+    return bool(obj) and (kind != "business" or bool(_numbers(obj)))
+
+def unreadable(text: str) -> str:
+    """Rule 11: the unsupported_documents entry that makes the engine stop for a person."""
+    return "could not read: " + re.sub(r"\s+", " ", text).strip()[:160]

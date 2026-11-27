@@ -1,0 +1,146 @@
+# Spec: document extraction for small models (eval variant v3)
+
+`src/assist/finance/taxes/extract.py`. The code does everything code can do without guessing.
+The model fills one small schema for one document at a time.
+
+## Why
+
+On the seed case, the 1.7B model given the whole facts schema at once (v2) split one W-2 into
+twelve one-box W-2s, dropped the 1099-INT, and read "31,250.00" as 31 because the number grammar
+stopped at the comma. Each failure goes away when the schema holds exactly one document and
+numbers arrive as text that Python parses.
+
+## Rules
+
+1. `split_documents(text)` returns the non-empty lines, stripped. One line is one document or
+   one answer.
+2. `form_kind(line)` reads the form title at the start of the line, ignoring case; the
+   hyphen may be missing or written as spaces, and returns a kind or `None`:
+
+   | Title at line start | Kind |
+   | --- | --- |
+   | W-2G | `unsupported:w-2g` |
+   | W-2 | `w2` |
+   | 1099-INT, 1099-DIV, 1099-NEC, 1099-G | `f1099int`, `f1099div`, `f1099nec`, `f1099g` |
+   | 1098-T | `f1098t` |
+   | 1098-E, or 1098 alone (mortgage interest) | `deductions` |
+   | SSA-1099, 1099-R, 1099-B, 1099-K, 1099-MISC, 1095-A, K-1 | `unsupported:<title lowercased>` |
+   | anything else | `None`: the model picks kinds from `LINE_KINDS` |
+
+3. `LINE_KINDS` = `about_me`, `business`, `deductions`, `payments`, `pa`, `none`. The classifier
+   schema is `{"kinds": [one or more of LINE_KINDS]}`, so one line can carry several kinds.
+4. `schema_for(kind)` is a JSON Schema for one object of that kind. Numbers and whole numbers are
+   strings; dates are strings; true or false stays boolean; choices stay enums. `about_me` holds
+   `filing_status`, `taxpayer`, `spouse`, `dependents`, `local` and `main_home_us`.
+5. `coerce(kind, obj)` turns the model's object into facts for that kind:
+   - A number string loses `$`, commas and spaces, then must match `-?\d+(\.\d+)?`. Otherwise
+     the field is dropped and a problem is recorded.
+   - A whole-number field must parse as an integer.
+   - A date is accepted as `YYYY-MM-DD`, `Month D, YYYY`, `Mon D, YYYY` or `M/D/YYYY`, and is
+     written as `YYYY-MM-DD`; anything else is dropped with a problem.
+   - Empty strings, empty lists and empty objects are dropped.
+6. `merge(pieces)` builds one facts object from `(kind, obj)` pairs in line order:
+   - List kinds (`w2`, the 1099s, `f1098t`, `business` into `businesses`) append the object.
+   - `deductions` and `payments` add numbers key by key (two 1098-E forms sum).
+   - `pa` adds numbers and appends `contributions_529`.
+   - `about_me` keeps the first value of each scalar, merges `taxpayer`, `spouse` and `local` key
+     by key, and appends a dependent unless the same name and birth date is already there, or it has no
+     birth date and its name (lowercased) is already there.
+   - `unsupported:<form>` appends `<form>` to `unsupported_documents` once.
+7. Extraction never fills `year`. Validation is still `facts.validate`; v3 retries a piece once
+   with the validation errors when its kind appears in an error path.
+
+### Reliability: code reads forms, and checks what a model reads
+
+The measure is the silent wrong rate: returns marked prepared with any wrong line. It must be
+zero. A return that stops for a person with a reason is a safe result; a confident wrong one is
+not. Rules 8 to 12 trade coverage for that.
+
+8. `read_form(line)` reads a form line with labeled boxes without a model. Each `box <id>`
+   segment runs to the next `box <id>`; its amount is the last money token in the segment
+   (`$`, commas allowed), `checked` means true, and W-2 box 12 reads `code <letters> <amount>`.
+   Known boxes map to facts:
+
+   | Form | Box to fact |
+   | --- | --- |
+   | W-2 | 1 to 7 and 16 to 19 as `boxN`; 12a to 12d to `box12`; 14 with LST or local services to `lst_withheld`; 20 text after `locality name` to `box20`; 13 with "statutory" to `statutory_employee`; 15 must say PA |
+   | 1099-INT | 1, 2, 3, 4, 8 |
+   | 1099-DIV | 1a, 1b, 2a, 4, 12 |
+   | 1099-NEC | 1, 4 |
+   | 1099-G | 1, 2, 4 |
+   | 1098-T | 1, 5; 8 checked to `half_time`; 9 checked to `graduate` |
+   | 1098-E | 1 to `deductions.student_loan_interest` |
+   | 1098 | 1 to `deductions.mortgage_interest` |
+
+   Any other box with a nonzero amount or a check, box 14 with anything but LST, and box 15 with
+   a state other than PA go in `unread`. The owner is `spouse` when the line says spouse,
+   husband or wife, else `taxpayer`. `employer` or `payer` is the text between `from` and the
+   first `(` or `:`. A missing key box (W-2 box 1, 1099-INT box 1, 1099-DIV box 1a, 1099-NEC
+   box 1, 1099-G box 1 or 2, 1098-T box 1 or 5, 1098-E and 1098 box 1) is a problem. The text
+   outside box segments is returned as `rest` for a model to read (1098 property tax lines,
+   1098-T notes).
+9. `verify(kind, obj, line)` checks a model's object against its source line:
+   - Every number must equal a number in the line outside its dates, or the sum of two to four
+     money-shaped amounts in it (property tax bills that add up). Birth years never count: on one
+     case, 1984 + 2016 = 4,000 let an invented 529 amount through. Otherwise it is dropped and a problem is recorded. A failed number,
+     date or name drops its whole list item (a 529 entry is never kept without its amount); outside a list
+     only that field is dropped.
+   - A date's year must appear in the line.
+   - `name`, `beneficiary`, `employer`, `payer` and `school` must appear in the line, ignoring
+     case (not checked for a business or dependent name, which has no tax effect; "two children,
+     ages 10 and 8" names nobody). Any other text field must hold a letter or digit.
+   - `blind`, `can_be_claimed`, `full_time_student`, `disabled`, `graduate`, `half_time` and
+     `felony_drug` may be true only when the line holds `blind`, `claim`, `student`, `disab`,
+     `graduate` (not only `undergraduate`), `half` or `felony`. A true without its word becomes
+     absent.
+10. Coverage, judged per line across all its pieces. A free-text line with money-shaped amounts
+    (`$`, comma groups or cents), where no amount was used by any field and the
+    model did not class the line `none`, is a problem. In an `about_me` line, fewer extracted
+    birth dates than full dates in the line (`Month D, YYYY` or `YYYY-MM-DD`) is a problem.
+11. A piece with a problem is retried once with the problems as feedback. A problem that
+    survives the retry, and every `unread` box, adds `could not read: <text>` to
+    `unsupported_documents`, so the engine refuses the return for a person (outcome
+    `needs_human`). An object that is empty after checks, or a business with no numbers, is dropped without a
+    problem.
+12. The tool `tax_read_document(text)` applies rule 8 in a session, records the facts, and
+    answers with what it read, `unread` and `rest`, so a small model never copies box numbers.
+
+## Cases
+
+| Input | Expected |
+| --- | --- |
+| `"a\n\n  b  \n"` | `split_documents` gives `["a", "b"]` |
+| `"W-2 from X (mine): box 1 ..."` | `w2` |
+| `"w 2 from X"` | `w2` (a space may stand for the hyphen) |
+| `"W2 from X"` | `w2` |
+| `"W-2G from casino"` | `unsupported:w-2g` |
+| `"1099-INT from Bank"` / `"1099 INT"` | `f1099int` / `f1099int` |
+| `"1098-E from MOHELA"` | `deductions` |
+| `"1098 mortgage interest statement"` | `deductions` |
+| `"1098-T from Gannon"` | `f1098t` |
+| `"SSA-1099: box 5"` | `unsupported:ssa-1099` |
+| `"Property tax ... 1098 mortgage interest 9,000.00"` | `None` (title not at start) |
+| w2 `{"box1": "31,250.00", "box2": "$1,480"}` | `{"box1": 31250.0, "box2": 1480.0}` |
+| w2 `{"box1": "about 30k"}` | box1 dropped, one problem |
+| about_me taxpayer dob `"March 3, 2014"` / `"3/3/2014"` / `"Mar 3, 2014"` | `"2014-03-03"` |
+| about_me dependent months_lived `"12"` | `12` |
+| merge two 1098-E deductions of 800 and 1,960 | `student_loan_interest` 2760 |
+| merge two W-2 pieces | two `w2` items in order |
+| merge about_me pieces: status from line 1, spouse dob from line 2 | both kept |
+| merge the same dependent twice ("Eli" with a birth date, then "eli" without one) | one dependent |
+| merge `unsupported:ssa-1099` twice | `["ssa-1099"]` |
+| read_form W-2 `(my spouse's): box 1 wages 43,530.00; box 12a code D 2,000.00; box 14 LST 52.00; box 15 state PA; box 20 locality name ERIE CITY.` | owner spouse, box1 43530, box12 `[{code D, amount 2000}]`, lst_withheld 52, box20 ERIE CITY, unread `[]` |
+| read_form W-2 with `box 10 dependent care benefits 3,000.00` | box 10 in `unread` |
+| read_form W-2 with `box 15 state OH` | box 15 in `unread` |
+| read_form W-2 with `box 14 union dues 300.00` | box 14 in `unread` |
+| read_form W-2 with no box 1 | problem `w2 box 1 missing` |
+| read_form 1098-T `box 1 6,200.00; box 5 1,500.00; box 8 at least half-time checked` | box1 6200, box5 1500, half_time true |
+| read_form `1098 mortgage interest statement: box 1 mortgage interest 18,200.00. Our property tax bills total 6,400.00.` | deductions mortgage_interest 18200, rest holds the property tax sentence |
+| verify deductions real_estate_tax 6400 against `bills: county 2,000.00, city 1,400.00 and school 3,000.00` | kept (sum of three) |
+| verify deductions charity_cash 3200 against `We gave 3,100.00` | dropped, problem |
+| verify pa 529 amount 4000 against `Me: born January 1, 1983. Wife: born May 5, 1984. Kids: Rose born 2013-03-03 and Finn born 2016-06-16.` | dropped, problem (dates are not amounts) |
+| verify about_me taxpayer blind true against a line without `blind` | blind absent |
+| verify 529 beneficiary `Rosa` against a line naming Rose | dropped, problem |
+| coverage: `I spent $340 on classroom supplies` with an empty deductions object | problem |
+| coverage: about_me line with three full dates and two extracted | problem |
+

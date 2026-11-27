@@ -145,6 +145,13 @@ def validate(facts: dict) -> list[str]:
             errors.append("facts.taxpayer.dob: required (age decides several rules)")
         if facts.get("filing_status") == "mfj" and not facts.get("spouse", {}).get("dob"):
             errors.append("facts.spouse.dob: required when filing jointly")
+        for i, c in enumerate(facts.get("pa", {}).get("contributions_529", [])):
+            for k in ("beneficiary", "amount"):
+                if k not in c:
+                    errors.append(f"facts.pa.contributions_529[{i}].{k}: required")
+        for i, d in enumerate(facts.get("dependents", [])):
+            if not d.get("dob"):
+                errors.append(f"facts.dependents[{i}].dob: required (age tests decide every credit)")
     return errors
 
 
