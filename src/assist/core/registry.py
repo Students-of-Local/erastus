@@ -22,6 +22,7 @@ SKILL_MODULES = [
     "assist.finance.savings.tools",
     "assist.finance.giving.tools",
     "assist.finance.income.tools",
+    "assist.finance.aid.tools",
     "assist.careers.tools",
 ]
 
@@ -84,7 +85,13 @@ def all_tools(skills: list[str] | None = None) -> list[Tool]:
     for mod in SKILL_MODULES:
         if skills and not any(mod.endswith(f".{s}.tools") or mod.endswith(f".{s}") or f".{s}." in mod for s in skills):
             continue
-        out.extend(importlib.import_module(mod).TOOLS)
+        try:
+            module = importlib.import_module(mod)
+        except ModuleNotFoundError as e:
+            if e.name and mod.startswith(e.name):
+                continue  # a listed skill slot that has no package yet
+            raise
+        out.extend(module.TOOLS)
     return out
 
 

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Load the plugin in a real Hermes Agent install using a throwaway HERMES_HOME, then run a tool.
+# Never touches ~/.hermes.   HERMES_PY=/path/to/hermes/venv/bin/python scripts/hermes-smoke.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+HPY=${HERMES_PY:-$(dirname "$(readlink -f "$(command -v hermes)")")/python}
+[ -x "$HPY" ] || { echo "set HERMES_PY to the python inside the Hermes venv" >&2; exit 2; }
+H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
+mkdir -p "$H/plugins/assist"
+printf 'plugins:\n  enabled: [assist]\n' > "$H/config.yaml"
+printf 'name: assist\nversion: "0.1.0"\ndescription: "smoke test load"\n' > "$H/plugins/assist/plugin.yaml"
+printf 'from assist.hermes_plugin import register  # noqa: F401\n' > "$H/plugins/assist/__init__.py"
+HERMES_HOME=$H PYTHONPATH=$PWD/src "$HPY" - <<'PY'
+import json
+from hermes_cli import plugins as P
+P.discover_plugins(force=True)
+from tools.registry import registry
+from assist.core.registry import all_tools
+ours = {t.name for t in all_tools()}
+loaded = ours & set(registry.get_all_tool_names())
+assert loaded == ours, sorted(ours - loaded)
+registry.dispatch("tax_start", {"filing_status": "single", "taxpayer_dob": "1990-01-01"}, task_id="smoke")
+registry.dispatch("tax_add_w2", {"box1": 25000, "box2": 1000}, task_id="smoke")
+out = json.loads(registry.dispatch("tax_compute", {}, task_id="smoke"))
+assert out["key_lines"]["f1040.11a"] == 25000, out
+print(f"ok: Hermes loaded {len(loaded)} tools; tax_compute AGI {out['key_lines']['f1040.11a']}")
+PY

@@ -1,0 +1,50 @@
+{
+ "id": "seed-single-diner",
+ "source": "invented",
+ "oracle": "hand",
+ "documents": "I'm single, born August 21, 1994. Nobody can claim me. No kids.\nW-2 from Lakeview Diner LLC: box 1 wages 31,250.00; box 2 federal tax withheld 1,480.00; box 3 social security wages 31,250.00; box 4 social security tax 1,937.50; box 5 medicare wages 31,250.00; box 6 medicare tax 453.13; box 14 LST 52.00; box 15 PA; box 16 state wages 31,250.00; box 17 state income tax 959.38; box 18 local wages 31,250.00; box 19 local income tax 515.63; box 20 ERIE CITY.\n1099-INT from Erie Community Credit Union: box 1 interest income 42.00.\nI don't have any other forms. I took the standard deduction. I didn't make estimated payments.",
+ "facts": {
+  "filing_status": "single",
+  "taxpayer": {
+   "dob": "1994-08-21"
+  },
+  "w2": [
+   {
+    "employer": "Lakeview Diner LLC",
+    "box1": 31250,
+    "box2": 1480,
+    "box3": 31250,
+    "box4": 1937.5,
+    "box5": 31250,
+    "box6": 453.13,
+    "box16": 31250,
+    "box17": 959.38,
+    "box18": 31250,
+    "box19": 515.63,
+    "lst_withheld": 52
+   }
+  ],
+  "f1099int": [
+   {
+    "payer": "Erie Community Credit Union",
+    "box1": 42
+   }
+  ]
+ },
+ "expected": {
+  "f1040.11a": 31292,
+  "f1040.15": 15542,
+  "f1040.16": 1625,
+  "f1040.24": 1625,
+  "f1040.27a": 0,
+  "f1040.28": 0,
+  "f1040.34": 0,
+  "f1040.37": 145,
+  "pa40.12": 961,
+  "pa40.21": 0,
+  "eit.9": 516,
+  "lst.owed": 52,
+  "outcome": "prepared"
+ },
+ "notes": "harness smoke test"
+}
