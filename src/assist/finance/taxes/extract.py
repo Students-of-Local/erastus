@@ -21,7 +21,13 @@ ABOUT_ME = {"filing_status": F.STATUSES, "taxpayer": F.PERSON, "spouse": F.PERSO
 SPECS = {"w2": F.W2, "f1099int": F.F1099INT, "f1099div": F.F1099DIV, "f1099nec": F.F1099NEC, "f1099g": F.F1099G,
          "f1098t": F.F1098T, "business": F.BUSINESS, "deductions": F.DEDUCTIONS, "payments": F.PAYMENTS,
          "pa": F.PA, "about_me": ABOUT_ME,
-         "f1098t_notes": {k: F.F1098T[k] for k in ("half_time", "graduate", "aotc_years_claimed", "completed_four_years", "felony_drug")}}
+         "f1098t_notes": {k: F.F1098T[k] for k in ("half_time", "graduate", "aotc_years_claimed", "completed_four_years", "felony_drug")},
+         # Rule 12: about-me questions, each small and required.
+         "status": {"filing_status": F.STATUSES},
+         "me": {"dob": F.DATE, "blind": F.BOOL, "can_be_claimed": F.BOOL},
+         "spouse_me": {"dob": F.DATE, "blind": F.BOOL},
+         "dependents": {"dependents": [{k: F.DEPENDENT[k] for k in ("name", "dob", "relationship", "kind", "months_lived", "ssn_valid", "full_time_student", "disabled")}]}}
+REQUIRED = {"status": ["filing_status"], "me": ["dob"], "spouse_me": ["dob"], "dependents": ["dependents"]}
 BOX12 = [{"code": F.STR, "amount": F.NUM}]
 
 # Rule 2, most specific first. "1098" alone is the mortgage interest statement.
@@ -49,6 +55,13 @@ HINTS = {
               "graduate is true for a graduate student. half_time is true for at least half time.",
     "f1098t_notes": "Notes about one student on Form 1098-T. aotc_years_claimed is how many earlier years an "
                     "education credit was claimed for this student (0 if never). Leave out anything not stated.",
+    "status": "The filing status the text states: single, mfj (married filing jointly), mfs (married filing separately), "
+              "hoh (head of household) or qss (qualifying surviving spouse).",
+    "me": "The birth date of the person speaking (I, me). blind is true only if the text says so. can_be_claimed "
+          "is true only if the text says someone can claim them.",
+    "spouse_me": "The birth date of the speaker's spouse (husband or wife). blind is true only if the text says so.",
+    "dependents": "Each child or relative named in the text with their birth date. kind is qualifying_relative for a "
+                  "parent or other adult relative, else qualifying_child. months_lived is months in the home (12 for all year).",
     "business": "One self-employment business: gross_receipts and each expense by name. business_miles is miles "
                 "driven for business. home_office_sqft is the home office size in square feet.",
     "deductions": "Deductions only: mortgage_interest, real_estate_tax (property tax), charity_cash, medical, "
@@ -95,9 +108,17 @@ def _json_schema(spec):
     return _json_schema(BOX12)  # W-2 box 12: "list of {code, amount}"
 
 
-def schema_for(kind: str) -> dict:
-    """Rule 4."""
-    return _json_schema(SPECS[kind])
+def schema_for(kind: str, n: int | None = None) -> dict:
+    """Rule 4, with rule 12's required fields and exact dependent count."""
+    sch = _json_schema(SPECS[kind])
+    if kind in REQUIRED:
+        sch["required"] = REQUIRED[kind]
+    if kind == "dependents":
+        items = sch["properties"]["dependents"]
+        items["items"]["required"] = ["name", "dob"]
+        if n:
+            items["minItems"] = items["maxItems"] = n
+    return sch
 
 
 def _num(v, whole: bool):
@@ -147,6 +168,8 @@ def _coerce(v, spec, path, problems):
     if spec == F.BOOL:
         return v if isinstance(v, bool) else None
     if spec in (F.NUM, F.INT):
+        if not re.search(r"\d", str(v)):
+            return None  # rule 13: no digit claims nothing
         n = _num(v, spec == F.INT)
         if n is None:
             problems.append(f"{path}: {v!r} is not a number")
@@ -221,6 +244,9 @@ _BOX = re.compile(r"\bbox\s+(\d+[a-z]?)\b(.*?)(?=;|\.(?:\s|$)|\bbox\s+\d+[a-z]?\
 _MONEY_SHAPED = re.compile(r"\$\d|\b\d{1,3}(?:,\d{3})+\b|\b\d+\.\d{2}\b")
 _MONEY_SHAPED_TOKEN = re.compile(r"\$\d[\d,]*(?:\.\d{2})?|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b|\b\d+\.\d{2}\b")
 _ANY_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2},? \d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
+_NO_SSN = re.compile(r"\bno ssn|without an? ssn|\bitin\b|(?:does not|doesn't|don't|do not) have an? ssn")
+_STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status)\b", re.I)
+_PLACE = re.compile(r"\b(?:live|lives|living|work|works|working)(?: and work| and live)?(?: from home)? in (?:the )?([A-Z][\w .'-]*?)(?=[,.;]|\s+(?:and|all|for|since|but)\b|$)")
 _SPOUSE = re.compile(r"\b(spouse|husband|wife)", re.I)
 _FULL_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\b|\b\d{4}-\d{2}-\d{2}\b")
 BOXES = {
@@ -359,7 +385,9 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
         if isinstance(spec, dict):
             out = {}
             for k, x in v.items():
-                c = check(x, spec.get(k), f"{path}.{k}")
+                if k not in spec:
+                    continue  # a key the kind does not hold is never passed on
+                c = check(x, spec[k], f"{path}.{k}")
                 if c is _BAD and item:
                     return _BAD  # a list item never survives without one of its values
                 if c is _BAD:
@@ -384,6 +412,8 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
         if spec == F.BOOL:
             if v is True and key in TRUE_WORDS and not re.search(TRUE_WORDS[key], low):
                 return None
+            if v is False and key == "ssn_valid" and not _NO_SSN.search(low):
+                return None  # rule 13: an SSN problem must be stated
             return v
         if spec == F.STR:
             if key in NAME_FIELDS and kind != "business" and ".dependents[" not in path and str(v).lower() not in low:
@@ -428,3 +458,43 @@ def keep(kind: str, obj: dict) -> bool:
 def unreadable(text: str) -> str:
     """Rule 11: the unsupported_documents entry that makes the engine stop for a person."""
     return "could not read: " + re.sub(r"\s+", " ", text).strip()[:160]
+
+
+def about_me_plan(line: str, have_taxpayer: bool, have_spouse: bool) -> list[tuple[str, int | None]]:
+    """Rule 12: which about-me questions to ask for this line, and how many dependents."""
+    plan: list[tuple[str, int | None]] = []
+    dates = len(_FULL_DATE.findall(line))
+    if _STATUS_WORDS.search(line):
+        plan.append(("status", None))
+    taken = 0
+    if dates and not have_taxpayer:
+        plan.append(("me", None))
+        taken += 1
+    if dates > taken and not have_spouse and _SPOUSE.search(line):
+        plan.append(("spouse_me", None))
+        taken += 1
+    if dates - taken > 0:
+        plan.append(("dependents", dates - taken))
+    return plan
+
+
+def to_about_me(kind: str, obj: dict) -> dict:
+    """Rule 12: put a question's answer where the facts keep it."""
+    if kind == "me":
+        return {"taxpayer": obj}
+    if kind == "spouse_me":
+        return {"spouse": obj}
+    return obj
+
+
+def residence_problem(line: str) -> str | None:
+    """Rule 14."""
+    for m in _PLACE.finditer(line):
+        if "erie" not in m.group(1).lower():
+            return f"residence or work place {m.group(1).strip()!r} is not Erie: {line}"
+    return None
+
+
+def has_amounts(line: str) -> bool:
+    """A line with a digit outside its dates may hold an amount for a model to read."""
+    return bool(re.search(r"\d", _ANY_DATE.sub(" ", line)))

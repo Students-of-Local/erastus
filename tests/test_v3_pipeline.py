@@ -72,7 +72,14 @@ def perfect(msgs, kw, case):
     fmt = kw.get("fmt") or {}
 
     def piece(kind):
-        if kind == "about_me":
+        if kind == "status":
+            src = {"filing_status": facts["filing_status"]}
+        elif kind in ("me", "spouse_me"):
+            who = facts.get("taxpayer" if kind == "me" else "spouse", {})
+            src = {k: v for k, v in who.items() if k in X.SPECS[kind]}
+        elif kind == "dependents":
+            src = {"dependents": [{k: v for k, v in d.items() if k in X.SPECS["dependents"]["dependents"][0]} for d in facts.get("dependents", [])]}
+        elif kind == "about_me":
             src = {k: copy.deepcopy(facts[k]) for k in X.ABOUT_ME if k in facts}
         elif kind == "business":
             src = copy.deepcopy((facts.get("businesses") or [{}])[0])
@@ -84,10 +91,10 @@ def perfect(msgs, kw, case):
         return obj
 
     if "kinds" in fmt.get("properties", {}):
-        kinds = [k for k in ("about_me", "business", "deductions", "payments", "pa") if piece(k)]
+        kinds = [k for k in ("business", "deductions", "payments", "pa") if piece(k)]
         return {"kinds": kinds or ["none"]}
-    kind = next(k for k, s in X.SPECS.items() if X.schema_for(k) == fmt)
-    return json.loads(json.dumps(piece(kind)), parse_float=str, parse_int=str) if kind != "about_me" else _strs(piece(kind))
+    kind = next(k for k in X.SPECS if set(X.schema_for(k)["properties"]) == set(fmt["properties"]))
+    return _strs(piece(kind))
 
 
 def _strs(v):

@@ -181,3 +181,34 @@ def test_tax_read_document_tool_records_forms_and_stops_on_unread():
     r = by["tax_read_document"].call({"text": "W-2 from X: box 1 wages 100.00; box 10 dependent care benefits 3,000.00."}, s)
     assert r["not_read"] and by["tax_compute"].call({}, s)["outcome"] == "needs_human"
     assert by["tax_read_document"].call({"text": "SSA-1099: box 5 net benefits 7,000.00."}, s)["saved"] == "SSA-1099"
+
+
+from assist.finance.taxes.extract import about_me_plan, has_amounts, residence_problem  # noqa: E402
+
+
+def test_about_me_plan():
+    assert about_me_plan("I'm not married. I file head of household. Born February 10, 1990. My daughter Lena was born May 5, 2019.", False, False) == [("status", None), ("me", None), ("dependents", 1)]
+    assert about_me_plan("Spouse: born November 11, 1959.", True, False) == [("spouse_me", None)]
+    assert about_me_plan("Dependent Cal, my son, born March 3, 2014.", True, True) == [("dependents", 1)]
+    assert about_me_plan("I live in the City of Erie, Pennsylvania, all year.", True, False) == []
+    line = "Married filing jointly, both born in 1991 (me April 12, 1991; my husband August 20, 1991). Two kids: June born 2017-02-02 and Kai born 2019-09-09."
+    assert about_me_plan(line, False, False) == [("status", None), ("me", None), ("spouse_me", None), ("dependents", 2)]
+
+
+def test_no_digit_is_absent_and_ssn_problems_must_be_stated():
+    assert coerce("w2", {"box1": ", "}) == ({}, [])
+    assert verify("me", {"dob": "1990-05-05", "ssn_valid": False}, "Born May 5, 1990.")[0] == {"dob": "1990-05-05"}
+    assert verify("dependents", {"dependents": [{"name": "Al", "dob": "2015-01-01", "ssn_valid": False}]}, "Al, born January 1, 2015, has no SSN yet.")[0]["dependents"][0]["ssn_valid"] is False
+
+
+def test_residence_guard():
+    assert residence_problem("We live in Millcreek Township and work in Erie.")
+    assert residence_problem("I live in the City of Erie and work in Harborcreek.")
+    for p in sorted((ROOT / "evals/tax/cases").glob("*.json")):
+        for line in split_documents(json.loads(p.read_text())["documents"]):
+            assert residence_problem(line) is None, (p.name, line)
+
+
+def test_has_amounts_ignores_dates():
+    assert not has_amounts("Single, born April 1, 1981, no dependents.")
+    assert has_amounts("I spent $340 on supplies.")

@@ -171,25 +171,27 @@ TOP_KIND = {"w2": "w2", "f1099int": "f1099int", "f1099div": "f1099div", "f1099ne
             "local": "about_me", "main_home_us": "about_me"}
 
 
-def _extract(model, kind, text, feedback=""):
+def _extract(model, kind, text, feedback="", n=None):
     """One model call for one kind on one piece of text, then coerce, verify and coverage (SPEC rules 5, 9, 10)."""
     system = X.HINTS[kind] + " Copy numbers exactly as written. Dates as written. Leave out anything not stated."
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": text + feedback}]
-    out = chat(model, msgs, fmt=X.schema_for(kind), num_predict=600)["message"].get("content", "")
+    out = chat(model, msgs, fmt=X.schema_for(kind, n), num_predict=600)["message"].get("content", "")
     try:
         obj = json.loads(out)
     except json.JSONDecodeError:
         obj = {}
     obj, p1 = X.coerce(kind, obj)
     obj, p2 = X.verify(kind, obj, text)
+    if kind == "dependents" and n and len(obj.get("dependents", [])) < n:
+        p2.append(f"dependents: the text has {n} more birth dates and {len(obj.get('dependents', []))} dependents were read")
     return obj, p1 + p2 + X.coverage(kind, obj, text)
 
 
-def _checked(model, kind, text):
+def _checked(model, kind, text, n=None):
     """Rule 11: retry once with the problems; a problem that survives makes the return stop for a person."""
-    obj, problems = _extract(model, kind, text)
+    obj, problems = _extract(model, kind, text, n=n)
     if problems:
-        obj, problems = _extract(model, kind, text, "\n\nCheck again. Problems with your last answer: " + "; ".join(problems))
+        obj, problems = _extract(model, kind, text, "\n\nCheck again. Problems with your last answer: " + "; ".join(problems), n=n)
     return obj, problems
 
 
@@ -197,6 +199,7 @@ def run_v3(model, case):
     """docs/SPEC-extract.md: code reads labeled forms; the model reads only free text, and every value it
     gives is checked against the text. Anything not read reliably stops the return for a person."""
     pieces, log, unread = [], [], []
+    have = {"taxpayer": False, "spouse": False}
     for line in X.split_documents(case["documents"]):
         r = X.read_form(line)
         kind = r["kind"]
@@ -218,15 +221,28 @@ def run_v3(model, case):
             pieces.append((kind, facts))
             log.append({"line": line[:60], "kind": kind, "by": "code", "unread": r["unread"], "problems": r["problems"]})
             continue
-        out = chat(model, [{"role": "system", "content": CLASSIFY}, {"role": "user", "content": line}],
-                   fmt=X.classifier_schema(), num_predict=60)["message"].get("content", "")
-        try:
-            kinds = [k for k in json.loads(out).get("kinds", []) if k in X.LINE_KINDS]
-        except (json.JSONDecodeError, AttributeError):
-            kinds = []
-        if not kinds:
-            unread.append(X.unreadable(line))
+        place = X.residence_problem(line)
+        if place:
+            unread.append(X.unreadable(place))
         got = []
+        for q, n in X.about_me_plan(line, have["taxpayer"], have["spouse"]):
+            obj, problems = _checked(model, q, line, n)
+            unread += [X.unreadable(f"{p}: {line}") for p in problems]
+            if obj:
+                got.append(("about_me", X.to_about_me(q, obj)))
+                have["taxpayer"] |= bool(obj.get("dob")) and q == "me"
+                have["spouse"] |= bool(obj.get("dob")) and q == "spouse_me"
+            log.append({"line": line[:60], "kind": q, "by": "model", "problems": problems})
+        kinds = []
+        if X.has_amounts(line):  # a line with no digits outside its dates carries no amount to read
+            out = chat(model, [{"role": "system", "content": CLASSIFY}, {"role": "user", "content": line}],
+                       fmt=X.classifier_schema(), num_predict=60)["message"].get("content", "")
+            try:
+                kinds = [k for k in json.loads(out).get("kinds", []) if k in X.LINE_KINDS and k != "about_me"]
+            except (json.JSONDecodeError, AttributeError):
+                kinds = []
+            if not kinds:
+                unread.append(X.unreadable(line))
         for k in dict.fromkeys(kinds):
             if k == "none":
                 continue
@@ -235,7 +251,7 @@ def run_v3(model, case):
             if X.keep(k, obj):
                 got.append((k, obj))
             log.append({"line": line[:60], "kind": k, "by": "model", "problems": problems})
-        if "none" not in kinds and X.line_coverage([o for _, o in got], line):
+        if "none" not in kinds and X.line_coverage([o for k, o in got if k != "about_me"], line):
             unread.append(X.unreadable(f"no amount from the text was read: {line}"))
         pieces += got
     facts = X.merge(pieces)
@@ -243,20 +259,8 @@ def run_v3(model, case):
         facts.setdefault("unsupported_documents", []).extend(unread)
     res = compute(copy.deepcopy(facts))
     turns = 1
-    if res["outcome"] == "invalid":
-        turns = 2
-        fb = "\n\nYour last answer had these errors; fix them: " + "; ".join(res["errors"])[:1500]
-        lines = [ln for ln in X.split_documents(case["documents"]) if X.form_kind(ln) is None]
-        redo = [(k, o) for k, o in pieces if k != "about_me"]
-        for ln in lines[:2]:
-            obj, problems = _extract(model, "about_me", ln, fb)
-            if obj and not problems:
-                redo.append(("about_me", obj))
-        facts = X.merge(redo)
-        if unread:
-            facts.setdefault("unsupported_documents", []).extend(unread)
-        res = compute(copy.deepcopy(facts))
     return res.get("lines", {}), {"turns": turns, "pieces": log, "facts": facts, "errors": res.get("errors"), "outcome": res["outcome"]}
+
 
 def _drop_empty(x):
     if isinstance(x, dict):

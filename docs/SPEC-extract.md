@@ -102,7 +102,25 @@ not. Rules 8 to 12 trade coverage for that.
     `unsupported_documents`, so the engine refuses the return for a person (outcome
     `needs_human`). An object that is empty after checks, or a business with no numbers, is dropped without a
     problem.
-12. The tool `tax_read_document(text)` applies rule 8 in a session, records the facts, and
+12. About-me lines are asked as small required questions that code picks from the line's own
+    words (`about_me_plan`), never as one open schema. On the first 1.7B run the open schema
+    came back as `{"filing_status": "hoh", "taxpayer": {"ssn_valid": false}}`: no birth date
+    and an invented SSN problem.
+    - `status` (`filing_status`, required) only when the line names a status: single,
+      married, head of household, widow, surviving spouse, unmarried or filing status.
+    - `me` (`dob` required, `blind`, `can_be_claimed`) when no earlier line gave my birth date
+      and the line has a full date.
+    - `spouse_me` (`dob` required, `blind`) when no earlier line gave the spouse's birth date
+      and the line says spouse, husband or wife and has a full date.
+    - `dependents` with exactly N items (name and dob required), where N is the line's full
+      dates minus the ones `me` and `spouse_me` take, when N is above 0.
+13. A number field whose text has no digit is absent, not a problem: the model filled
+    punctuation for nothing. `ssn_valid` may be false only when the line says `no SSN`,
+    `without an SSN`, `ITIN` or `does not have an SSN`.
+14. Residence guard. A line that says the person lives or works in a place that does not
+    contain "Erie" stops the return (`could not read: residence ...`): the engine would
+    otherwise use the Erie City rates and collector.
+15. The tool `tax_read_document(text)` applies rule 8 in a session, records the facts, and
     answers with what it read, `unread` and `rest`, so a small model never copies box numbers.
 
 ## Cases
@@ -143,4 +161,12 @@ not. Rules 8 to 12 trade coverage for that.
 | verify 529 beneficiary `Rosa` against a line naming Rose | dropped, problem |
 | coverage: `I spent $340 on classroom supplies` with an empty deductions object | problem |
 | coverage: about_me line with three full dates and two extracted | problem |
+| about_me_plan `I'm not married. I file head of household. Born February 10, 1990. My daughter Lena was born May 5, 2019.` with nothing read yet | status, me, dependents 1 |
+| about_me_plan `Spouse: born November 11, 1959.` after my birth date was read | spouse_me |
+| about_me_plan `Dependent Cal, my son, born March 3, 2014.` after both birth dates were read | dependents 1 |
+| about_me_plan `I live in the City of Erie, Pennsylvania, all year.` | nothing |
+| coerce w2 box1 `", "` | absent, no problem |
+| verify me ssn_valid false against `Born May 5, 1990.` | ssn_valid absent |
+| residence `We live in Millcreek Township and work in Erie.` | stop |
+| residence `We both live and work in the City of Erie.` | no stop |
 
