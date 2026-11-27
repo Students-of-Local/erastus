@@ -1,0 +1,145 @@
+# Word lists for the careers engine. Lowercase, straight apostrophes.
+# These are working lists, not official figures; thresholds live in guidance.toml.
+
+[stopwords]
+english = [
+  "a", "about", "above", "after", "again", "against", "all", "also", "am", "an", "and", "any",
+  "are", "as", "at", "be", "because", "been", "before", "being", "below", "between", "both",
+  "but", "by", "can", "could", "did", "do", "does", "doing", "down", "during", "each", "etc",
+  "e.g", "i.e", "every", "few", "for", "from", "further", "get", "had", "has", "have", "having",
+  "he", "her", "here", "hers", "him", "his", "how", "if", "in", "into", "is", "it", "its",
+  "just", "like", "may", "me", "might", "more", "most", "much", "my", "no", "nor", "not", "now",
+  "of", "off", "on", "once", "one", "only", "or", "other", "our", "ours", "out", "over", "own",
+  "per", "same", "she", "should", "so", "some", "such", "than", "that", "the", "their",
+  "them", "then", "there", "these", "they", "this", "those", "through", "to", "too", "under",
+  "until", "up", "upon", "us", "very", "via", "was", "we", "were", "what", "when", "where",
+  "which", "while", "who", "whom", "why", "will", "with", "within", "without", "would", "you",
+  "your", "yours", "i", "im", "ive", "youll", "youre", "well", "able", "two", "three", "four",
+  "five", "six", "seven", "eight", "nine", "ten", "plus", "least", "including", "include",
+  "includes", "new", "use", "using", "used", "make", "need", "needed", "needs", "want", "help",
+]
+posting = [
+  "ability", "abilities", "applicant", "applicants", "candidate", "candidates", "company",
+  "job", "jobs", "position", "positions", "role", "roles", "work", "working", "works",
+  "experience", "experienced", "year", "years", "yr", "yrs", "month", "months", "must",
+  "required", "require", "requires", "requirement", "requirements", "preferred", "prefer",
+  "bonus", "nice", "strong", "excellent", "good", "great", "knowledge", "skill", "skills",
+  "minimum", "equivalent", "related", "relevant", "demonstrated", "proven", "ideal",
+  "ideally", "opportunity", "responsible", "responsibility", "responsibilities", "duty",
+  "duties", "qualification", "qualifications", "desired", "day", "days", "week", "weeks",
+  "hour", "hours", "time", "pound", "pounds", "lb", "lbs", "full", "part", "license",
+  "licensed", "certificate", "certification", "certified", "degree", "preferably", "willing",
+  "ensure", "provide", "perform", "various", "other", "duties", "assigned", "etc", "plus",
+  "mandatory", "familiarity", "familiar", "understanding", "proficiency", "proficient",
+  "level", "high", "basic", "general", "regular", "regularly", "daily", "team", "member",
+  "members", "environment", "fast", "paced", "located", "location", "including", "seeking",
+  "looking", "join", "apply", "today", "employer", "employee", "employees", "staff",
+]
+
+# Posting section headings, matched as whole words (SPEC rule 8). Order of kinds is fixed in code.
+[posting_headings]
+preferred = [
+  "preferred", "desired", "nice to have", "nice-to-have", "bonus", "pluses", "a plus",
+  "good to have", "extra credit",
+]
+required = [
+  "requirements", "required", "qualifications", "must have", "must haves", "must-have",
+  "what you need", "what you'll need", "what we're looking for", "looking for", "who you are",
+  "minimum", "basic qualifications", "you have", "you bring",
+]
+responsibilities = [
+  "responsibilities", "duties", "what you'll do", "what you will do", "about the role",
+  "about the job", "about this role", "about this job", "the role", "your role",
+  "day to day", "day-to-day", "essential functions", "job description", "job summary",
+  "position summary", "key tasks",
+]
+about = [
+  "about us", "about the company", "about", "who we are", "our company", "company overview",
+  "benefits", "perks", "compensation", "pay", "what we offer", "why join us", "why work here",
+  "equal opportunity", "eeo",
+]
+
+[cues]
+preferred = ["preferred", "a plus", "is a plus", "nice to have", "bonus", "desired", "ideally", "preferably"]
+required = ["required", "must", "mandatory", "need to have", "requires"]
+
+# Resume headings, matched as a whole line (SPEC rule 14). "other" kinds end a section.
+[resume_headings]
+contact = ["contact", "contact information", "contact info", "contact details"]
+summary = [
+  "summary", "professional summary", "profile", "professional profile", "objective",
+  "career objective", "summary of qualifications", "qualifications summary", "career summary",
+  "about me",
+]
+experience = [
+  "experience", "work experience", "professional experience", "work history",
+  "employment history", "employment", "relevant experience", "career history",
+  "volunteer experience", "experience and volunteer work", "work and volunteer experience",
+]
+education = [
+  "education", "education and training", "training", "training and education",
+  "education and certifications", "education and credentials",
+]
+skills = [
+  "skills", "technical skills", "key skills", "core skills", "skills and abilities",
+  "key qualifications", "qualifications", "core competencies", "skills summary",
+]
+other = [
+  "certifications", "certifications and licenses", "licenses and certifications", "licenses",
+  "awards", "honors", "honors and achievements", "projects", "languages", "references",
+  "activities", "interests", "volunteer", "volunteer work", "community involvement",
+  "professional development", "affiliations",
+]
+
+# Action verbs in base form (SPEC rule 18). Regular past: +d after e, y to ied after a
+# consonant, else +ed. Irregular and doubled pasts are listed under [verbs.past].
+[verbs]
+base = [
+  "accomplish", "achieve", "act", "adapt", "address", "administer", "advise", "advocate",
+  "analyze", "answer", "apply", "approve", "arrange", "assemble", "assess", "assign", "assist",
+  "audit", "balance", "bill", "boost", "budget", "build", "calculate", "care", "catalog",
+  "chair", "change", "check", "clean", "close", "coach", "collaborate", "collect",
+  "communicate", "compile", "complete", "conduct", "configure", "connect", "construct",
+  "consult", "control", "cook", "coordinate", "count", "counsel", "create", "cut", "deliver",
+  "demonstrate", "design", "develop", "diagnose", "direct", "dispatch", "distribute",
+  "document", "draft", "drive", "earn", "edit", "educate", "eliminate", "enforce",
+  "enter", "establish", "estimate", "evaluate", "exceed", "expand", "expedite", "facilitate",
+  "file", "fix", "follow", "forecast", "form", "found", "gain", "generate", "grow", "guide",
+  "handle", "help", "hire", "identify", "implement", "improve", "increase", "inspect",
+  "install", "instruct", "interview", "inventory", "investigate", "keep", "launch", "lead", "lift",
+  "load", "lower", "maintain", "manage", "measure", "mentor", "merchandise", "monitor",
+  "motivate", "negotiate", "obtain", "open", "operate", "order", "organize", "oversee",
+  "pack", "package", "perform", "pick", "plan", "prepare", "present", "prevent",
+  "prioritize", "process", "produce", "program", "promote", "protect", "provide", "purchase",
+  "raise", "receive", "recommend", "reconcile", "record", "recruit", "reduce", "refine",
+  "register", "remodel", "repair", "replace", "report", "represent", "research", "resolve",
+  "respond", "restock", "restore", "review", "revise", "run", "save", "schedule", "screen",
+  "secure", "select", "sell", "serve", "service", "set", "ship", "simplify", "sort", "staff",
+  "standardize", "stock", "streamline", "strengthen", "supervise", "supply", "support",
+  "teach", "test", "track", "train", "transport", "troubleshoot", "tutor", "unload", "update",
+  "upgrade", "verify", "volunteer", "weld", "win", "write",
+]
+
+[verbs.past]
+build = "built"
+cut = "cut"
+drive = "drove"
+grow = "grew"
+keep = "kept"
+lead = "led"
+oversee = "oversaw"
+plan = "planned"
+run = "ran"
+sell = "sold"
+set = "set"
+ship = "shipped"
+teach = "taught"
+win = "won"
+write = "wrote"
+found = "founded"
+chair = "chaired"
+program = "programmed"
+
+[greetings]
+generic = ["to whom it may concern", "dear sir or madam", "dear sir/madam", "dear madam or sir", "dear sirs", "dear sir", "dear madam", "to the hiring department"]
+weak = ["dear hiring manager", "dear hiring team", "hello", "hi"]

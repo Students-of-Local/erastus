@@ -1,0 +1,110 @@
+# Curated skills vocabulary for keyword extraction and resume matching.
+#
+# Not an official taxonomy. The categories follow the way O*NET OnLine groups occupation
+# details (Skills, Tools Used, Technology Skills, Education, licensing), and the entries favor
+# jobs people of modest means apply for: warehouse, retail, food service, health care support,
+# trades, driving, office and entry IT. Add terms freely; keep each one lowercase.
+#
+# [terms.<category>] lists canonical terms. [synonyms] maps a canonical term to the other ways
+# a posting or resume writes it. Matching is longest first, so "ms excel" counts as "excel".
+
+[meta]
+curated = true
+note = "Curated list, not an official taxonomy. Categories follow O*NET OnLine occupation details."
+src = "onet"
+at = "Occupation details: Skills, Tools Used, Technology Skills, Education"
+
+[sources.onet]
+title = "O*NET OnLine"
+url = "https://www.onetonline.org/"
+
+[terms]
+hard = [
+  "customer service", "cash handling", "point of sale", "inventory", "inventory control",
+  "stocking", "merchandising", "order picking", "shipping and receiving", "pallet jack",
+  "shrink wrap", "data entry", "filing", "scheduling", "bookkeeping", "accounts payable",
+  "accounts receivable", "payroll", "billing", "medical billing", "medical coding",
+  "medical terminology", "patient care", "vital signs", "phlebotomy", "medication administration",
+  "infection control", "electronic health records", "food preparation", "food safety",
+  "line cook", "dishwashing", "food handling", "barista", "housekeeping", "janitorial",
+  "landscaping", "carpentry", "framing", "drywall", "painting", "plumbing", "electrical",
+  "hvac", "welding", "machining", "cnc", "blueprint reading", "quality control",
+  "assembly", "packaging", "machine operation", "preventive maintenance", "troubleshooting",
+  "delivery", "route planning", "dispatching", "cold calling", "sales", "upselling",
+  "lead generation", "childcare", "lesson planning", "tutoring", "caregiving",
+  "personal care", "case management", "social media", "copywriting", "editing",
+  "technical support", "help desk", "network administration", "data analysis",
+  "project management", "budgeting", "grant writing", "event planning",
+]
+tools = [
+  "excel", "microsoft word", "powerpoint", "outlook", "microsoft office", "google sheets",
+  "google docs", "google workspace", "quickbooks", "sap", "salesforce", "tableau",
+  "power bi", "python", "sql", "javascript", "java", "c++", "c#", "html", "css", "linux",
+  "windows", "active directory", "aws", "git", "cerner",
+  "forklift", "reach truck", "order picker", "rf scanner", "hand tools", "power tools",
+  "cash register", "ten key", "autocad", "adobe photoshop", "canva", "wordpress", "zendesk",
+]
+certification = [
+  "servsafe", "servsafe manager", "food handler card", "osha 10", "osha 30", "cpr",
+  "first aid", "bls", "acls", "certified nursing assistant", "certified medical assistant",
+  "phlebotomy certification", "forklift certification", "comptia a+", "comptia network+",
+  "comptia security+", "ccna", "ase certification", "epa 608", "nccer", "notary public",
+  "pmp", "capm", "cpa", "flagger certification", "tabc", "hazwoper",
+]
+license = [
+  "cdl", "cdl class a", "cdl class b", "hazmat endorsement", "tanker endorsement",
+  "drivers license", "registered nurse", "licensed practical nurse", "cosmetology license",
+  "real estate license", "insurance license", "electrician license", "security guard license",
+]
+education = [
+  "high school diploma or ged", "associate degree", "bachelors degree", "masters degree",
+  "doctorate", "apprenticeship", "vocational certificate",
+]
+soft = [
+  "communication", "teamwork", "problem solving", "time management", "leadership",
+  "attention to detail", "reliability", "dependable", "punctual", "bilingual",
+  "multitasking", "adaptability", "organizational skills", "critical thinking", "conflict resolution",
+  "work ethic", "self motivated", "interpersonal skills", "active listening",
+]
+language = ["spanish", "english", "french", "arabic", "nepali", "swahili", "ukrainian", "russian", "vietnamese", "mandarin"]
+
+[synonyms]
+"javascript" = ["js", "java script"]
+"excel" = ["ms excel", "microsoft excel"]
+"microsoft word" = ["ms word"]
+"powerpoint" = ["ms powerpoint", "microsoft powerpoint"]
+"outlook" = ["ms outlook", "microsoft outlook"]
+"microsoft office" = ["ms office", "office 365", "microsoft 365"]
+"registered nurse" = ["rn"]
+"licensed practical nurse" = ["lpn"]
+"certified nursing assistant" = ["cna", "certified nurse aide"]
+"certified medical assistant" = ["cma"]
+"cdl" = ["commercial drivers license", "commercial driver license"]
+"cdl class a" = ["class a cdl"]
+"cdl class b" = ["class b cdl"]
+"drivers license" = ["driver license"]
+"point of sale" = ["pos"]
+"cpr" = ["cardiopulmonary resuscitation"]
+"bls" = ["basic life support"]
+"osha 10" = ["osha 10 hour"]
+"osha 30" = ["osha 30 hour"]
+"forklift" = ["fork lift", "forklift operator", "powered industrial truck"]
+"forklift certification" = ["forklift certified", "forklift license"]
+"high school diploma or ged" = ["high school diploma", "ged", "hsed", "hiset", "high school"]
+"associate degree" = ["associates degree", "associate of applied science", "aas"]
+"bachelors degree" = ["bachelor degree", "bachelors", "bachelor of arts", "bachelor of science", "b.a", "b.s"]
+"masters degree" = ["master degree", "mba", "master of science", "master of arts"]
+"doctorate" = ["phd", "ph.d", "doctoral degree"]
+"comptia a+" = ["a+ certification", "a+ certified"]
+"electronic health records" = ["ehr", "emr", "electronic medical records"]
+"hvac" = ["heating ventilation and air conditioning"]
+"cnc" = ["computer numerical control"]
+"customer service" = ["customer support"]
+"problem solving" = ["problem solver"]
+"attention to detail" = ["detail oriented"]
+"rf scanner" = ["handheld scanner", "rf gun"]
+"ten key" = ["10 key"]
+"servsafe" = ["serv safe"]
+"self motivated" = ["self starter"]
+"multitasking" = ["multi tasking", "multitask"]
+"python" = ["python 3"]

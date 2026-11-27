@@ -1,0 +1,239 @@
+# Thresholds and guidance for resumes and cover letters.
+# Each table carries src and at (public guidance, read on read_on) or rule_of_thumb = true.
+
+[meta]
+read_on = "2026-11-27"
+
+[sources.c1s_formatting]
+title = "CareerOneStop Resume Guide: Formatting (U.S. Department of Labor)"
+url = "https://www.careeronestop.org/JobSearch/Resumes/ResumeGuide/formatting.aspx"
+[sources.c1s_work]
+title = "CareerOneStop Resume Guide: Work experience (U.S. Department of Labor)"
+url = "https://www.careeronestop.org/JobSearch/Resumes/ResumeGuide/work-experience.aspx"
+[sources.c1s_top]
+title = "CareerOneStop Resume Guide: Top section (U.S. Department of Labor)"
+url = "https://www.careeronestop.org/JobSearch/Resumes/ResumeGuide/top-portion-of-resume.aspx"
+[sources.c1s_education]
+title = "CareerOneStop Resume Guide: Education (U.S. Department of Labor)"
+url = "https://www.careeronestop.org/JobSearch/Resumes/ResumeGuide/education.aspx"
+[sources.c1s_special]
+title = "CareerOneStop Resume Guide: Special tips (U.S. Department of Labor)"
+url = "https://www.careeronestop.org/JobSearch/Resumes/ResumeGuide/special-tips.aspx"
+[sources.c1s_cover]
+title = "CareerOneStop: Cover letters (U.S. Department of Labor)"
+url = "https://www.careeronestop.org/JobSearch/Resumes/cover-letters.aspx"
+[sources.usajobs_resume]
+title = "USAJOBS Help Center: How do I write a resume for a federal job?"
+url = "https://usajobshelp.opm.gov/hc/en-us/articles/52839989720851-How-do-I-write-a-resume-for-a-federal-job"
+[sources.opm_two_page]
+title = "OPM: Applicant Guidance on the Two-Page Resume Limit"
+url = "https://www.opm.gov/policy-data-oversight/hiring-information/merit-hiring-plan-resources/applicant-guidance-on-the-two-page-resume-limit/"
+
+[honesty]
+rule = "Add a missing keyword only if it is true for you. Never invent experience, degrees, dates, titles or numbers."
+src = "c1s_work"
+at = "How to write dynamic work descriptions: use keywords from the job posting; this kit adds the truth requirement"
+
+[keywords]
+max_keywords = 30
+weights = { required = 6, preferred = 4, responsibilities = 3, general = 2, about = 1 }
+rule_of_thumb = true
+note = "Weights are this kit's choice. CareerOneStop says to use keywords from the posting, especially required or desired skills."
+
+[keywords_source]
+rule = "Describe your work experience using keywords from the job posting, especially terms the employer uses for required or desired skills and experience."
+src = "c1s_work"
+at = "How to write dynamic work descriptions"
+
+[headings]
+standard = ["contact", "summary", "experience", "education", "skills"]
+required = ["experience", "education"]
+optional = ["summary", "skills"]
+src = "c1s_formatting"
+at = "Layout: use standard section headings like Work Experience, Education and Skills; Top section calls Summary and Skills optional"
+
+[contact]
+first_lines = 10
+src = "c1s_top"
+at = "Contact information: name, city and state, personal email, phone"
+
+[dates]
+formats = "MM/DD/YYYY or Month, YYYY; avoid abbreviations such as '19"
+src = "c1s_formatting"
+at = "Dates and details"
+
+[dates_year_only]
+rule = "Some applicant tracking systems will look for month or even day of employment dates."
+src = "c1s_special"
+at = "How to address employment gaps"
+
+[gaps]
+months = 6
+rule_of_thumb = true
+advice = "Be truthful about the dates of your employment. You do not have to explain a gap on the resume; you may address it in a cover letter or interview, honestly and briefly."
+advice_src = "c1s_special"
+advice_at = "How to address employment gaps"
+
+[length]
+words_per_page = 500
+experience_years_for_two_pages = 10
+rule_of_thumb = true
+note = "About 500 words per page at 10 to 12 point with 1 inch margins; one page under 10 years of experience."
+
+[length_source]
+rule = "Resume length should be 1-2 pages. Only use 2 pages if necessary due to your amount of experience."
+src = "c1s_formatting"
+at = "Layout"
+
+[length_federal]
+max_pages = 2
+rule = "Resumes must be no longer than two pages. Beginning on September 27, 2025, USAJOBS requires a resume of two pages or less to apply."
+src = "opm_two_page"
+at = "Applicant Guidance on the Two-Page Resume Limit, first paragraph"
+
+[length_short]
+min_words = 150
+rule_of_thumb = true
+
+[bullets]
+action_verb_percent = 75
+number_percent = 50
+rule_of_thumb = true
+
+[bullets_source]
+rule = "For each job, aim to write about 5-8 bullet points. Include numbers, dollar amounts and percentages where possible."
+src = "c1s_work"
+at = "How to write dynamic work descriptions"
+
+[first_person]
+rule_of_thumb = true
+note = "Common US convention: resumes drop I, me and my. Write 'Trained 6 cashiers', not 'I trained 6 cashiers'."
+
+[characters]
+src = "c1s_formatting"
+at = "Bullets: use only plain black dot bullets, solid circles, open circles, or solid squares; avoid special characters or custom graphics"
+allowed_bullets = ["\u25a0", "\u25aa", "\u25cb", "\u25cf", "\u25e6"]
+column_spaces = 3
+
+[checklist]
+src = "c1s_formatting"
+at = "Layout, Font and Saving and sending"
+items = [
+  "Single column. Applicant tracking systems scan left to right.",
+  "No tables, text boxes, logos, columns, images or graphics. ATS may scramble the content.",
+  "Nothing important in the page header or footer. Some ATS cannot read them.",
+  "One basic font (Calibri, Arial, Georgia, Garamond or Times New Roman), 10 to 12 point.",
+  "Standard headings: Work Experience, Education, Skills.",
+  "1 inch margins and even spacing.",
+  "Save as PDF unless the posting asks for another format. Name the file with your full name.",
+  "White text with extra keywords does not trick an ATS. Leave it out.",
+]
+
+[bullet_template]
+rule = "Accomplished [X] as measured by [Y], by doing [Z]. Use numbers, percentages, dollars or descriptions."
+src = "usajobs_resume"
+at = "Add relevant work experience; Tips when writing about your work experience"
+ask = "How many, how much or how often? Add a number only if you know it and can back it up. A clear bullet with no number is fine."
+
+[cover_letter]
+min_words = 200
+max_words = 400
+min_paragraphs = 3
+max_paragraphs = 4
+src = "c1s_cover"
+at = "How do I write a good cover letter?: about 200-400 words, with just 3-4 short paragraphs"
+
+[cover_letter_paragraph]
+min_words = 20
+rule_of_thumb = true
+note = "A block of under 20 words is a greeting, address or signature, not a paragraph."
+
+[cover_letter_greeting]
+rule = "Address the letter to a specific person whenever possible. If you can't find an individual's name, use the job title of the recipient, or Human Resources or Search Committee. Do not address your letter to a business, a department, or To Whom It May Concern."
+src = "c1s_cover"
+at = "Heading and greeting"
+
+[cover_letter_keywords]
+top = 5
+rule_of_thumb = true
+
+[export]
+font = "Calibri"
+body_half_points = 22
+heading_half_points = 24
+name_half_points = 28
+margin_twips = 1440
+src = "c1s_formatting"
+at = "Layout (single column, 1 inch margins) and Font (Calibri, 10 to 12 point)"
+
+[outlines.chronological]
+use_for = "A solid work history in the same field."
+sections = [
+  "Contact information: name, city and state, phone, personal email (no street address)",
+  "Headline: the job title you want, or a tagline of 10 to 12 words",
+  "Summary (optional): 3 to 4 sentences with keywords from the posting",
+  "Skills (optional): tools, software and job skills the posting asks for",
+  "Work experience, most recent first: title, employer, city and state, start and end dates, 5 to 8 bullets",
+  "Education and training: credential, school, year if under 15 years ago",
+  "Certifications and licenses, if important to the job",
+]
+notes = [
+  "A chronological format emphasizes your work history.",
+  "Cover the past 10 to 15 years; give unrelated jobs a brief line.",
+]
+src = "c1s_formatting"
+at = "Common resume styles; Work experience; Education"
+
+[outlines.combination]
+use_for = "Career changers, gaps in work history, returning to work, justice-involved job seekers, and anyone with transferable skills from paid and unpaid work."
+sections = [
+  "Contact information: name, city and state, phone, personal email",
+  "Headline: the job you want",
+  "Summary: how your experience carries over to this job, with keywords from the posting",
+  "Skills grouped under 2 or 3 headings that match the job",
+  "Work experience with real dates, most recent first. Include volunteer work, unpaid work and work done while incarcerated, as it truly was.",
+  "Education and training, including programs finished while incarcerated or in treatment if relevant",
+  "Certifications and licenses",
+]
+notes = [
+  "A combination format works well for most people: a summary, a skills section and a detailed work history.",
+  "A functional (skills only) resume may be misread by employers or rejected by ATS. Keep a dated work history.",
+  "Gaps: be truthful about the dates. You do not have to explain the reasons on the resume.",
+  "Criminal record: the resume should not refer to it. Include job skills gained while incarcerated. Be prepared to discuss your background in an interview, and answer application questions truthfully.",
+]
+src = "c1s_special"
+at = "How to address employment gaps; How to address a criminal record; Formatting: Common resume styles"
+
+[outlines.federal]
+use_for = "Federal jobs applied for on USAJOBS."
+sections = [
+  "Contact information: full name, email, phone",
+  "Work experience, for each relevant job: employer, job title (series and grade for federal jobs), start and end dates with month and year, hours worked per week, brief duties that show you can do the tasks in the announcement",
+  "Education: school, completion date, degree type, GPA",
+  "Certifications and licenses when the announcement requires them",
+  "When relevant: current security clearance, job-related training, language skills, organizations, publications, eligibility for special programs",
+]
+notes = [
+  "Two pages or less. USAJOBS will not accept a longer resume (OPM, beginning September 27, 2025).",
+  "Use the announcement's own words for every required qualification. If it says MS Project, write MS Project.",
+  "Leave out your Social Security Number, photos, and personal information such as age, sex or religious affiliation.",
+  "Federal rules change. Confirm the current rules on usajobs.gov or opm.gov before you apply.",
+]
+src = "usajobs_resume"
+at = "What do I have to include on my resume?; What do I leave out of my resume?"
+also_src = "opm_two_page"
+
+[interview]
+rule = "Ask every question before drafting. Write down only what the person says. Never fill in a date, title, number or credential they did not give."
+rule_of_thumb = true
+questions = [
+  "What jobs have you held? Include paid, unpaid, volunteer, gig and in-custody work. For each: job title, employer, city and state, start and end month and year, hours per week.",
+  "For each job: what were your main tasks, what tools or equipment did you use, and what did you improve? Give numbers only if you know them (how many, how much, how often).",
+  "What school or training did you finish? Diploma or GED, degrees, programs, credits completed, and the year.",
+  "What certifications or licenses do you hold (for example CDL class, ServSafe, forklift, CNA, OSHA 10, CPR)? Are they current?",
+  "What software, tools and languages do you know?",
+  "Any gap over 6 months between jobs? You do not have to explain it on the resume. Do you want to mention it in a cover letter, and how, in your own true words?",
+  "What contact information goes at the top: name, city and state, phone, email? (No street address, no Social Security Number.)",
+  "Paste the job posting. What is the company name and the job title?",
+  "Is this a federal job on USAJOBS?",
+]
