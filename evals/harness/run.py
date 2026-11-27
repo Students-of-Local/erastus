@@ -34,12 +34,15 @@ from assist.finance.taxes.engine import compute  # noqa: E402
 SCORED = ["f1040.11a", "f1040.15", "f1040.16", "f1040.24", "f1040.27a", "f1040.28", "f1040.34", "f1040.37",
           "pa40.12", "pa40.21", "eit.9", "lst.owed"]
 OLLAMA = "http://127.0.0.1:11434/api/chat"
+THINK: bool | None = False  # thinking models spend the token budget thinking; off unless --think
 SKILL = (ROOT / "src/assist/finance/taxes/SKILL.md").read_text().split("---", 2)[2]
 
 
 def chat(model: str, messages: list, tools=None, fmt=None, num_ctx=16384, timeout=900, num_predict=1200) -> dict:
     body = {"model": model, "messages": messages, "stream": False,
             "options": {"temperature": 0, "num_ctx": num_ctx, "seed": 7, "num_predict": num_predict}, "keep_alive": "30m"}
+    if THINK is not None:
+        body["think"] = THINK
     if tools:
         body["tools"] = tools
     if fmt:
@@ -169,7 +172,10 @@ def main():
     ap.add_argument("--only", default="", help="comma-separated case ids")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", default=str(ROOT / "evals/runs"))
+    ap.add_argument("--think", action="store_true", help="let thinking models think (slower)")
     a = ap.parse_args()
+    global THINK
+    THINK = True if a.think else False
     files = sorted(Path(a.cases).glob("*.json"))
     if a.only:
         keep = set(a.only.split(","))
@@ -179,7 +185,7 @@ def main():
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     tag = re.sub(r"[^A-Za-z0-9.-]+", "_", a.model)
-    path = out_dir / f"{tag}__{a.variant}.jsonl"
+    path = out_dir / f"{tag}__{a.variant}{'-think' if a.think else ''}.jsonl"
     done = set()
     if path.exists():
         done = {json.loads(l)["id"] for l in path.read_text().splitlines() if l.strip()}
