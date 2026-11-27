@@ -212,3 +212,59 @@ def test_residence_guard():
 def test_has_amounts_ignores_dates():
     assert not has_amounts("Single, born April 1, 1981, no dependents.")
     assert has_amounts("I spent $340 on supplies.")
+
+
+# Rule 16: birth dates by position, dependent kind by words.
+from assist.finance.taxes.extract import about_me_problems, date_roles  # noqa: E402
+
+MFJ = "Married filing jointly. Me: born May 1, 1987. My husband: born December 9, 1989. Our son Eli, born March 3, 2017, lives with us."
+
+
+def test_roles_mfj_with_child():
+    r = date_roles(MFJ, False, False)
+    assert (r["me"], r["spouse_me"], [d["dob"] for d in r["dependents"]]) == ("1987-05-01", "1989-12-09", ["2017-03-03"])
+    obj = {"dependents": [{"name": "Eli", "dob": "2017-03-03", "kind": "qualifying_relative"}]}
+    assert about_me_problems("dependents", obj, MFJ, r) == []
+    assert obj["dependents"][0]["kind"] == "qualifying_child"
+
+
+def test_single_mom_is_not_a_relative_word():
+    line = "I'm a single mom, head of household, born October 3, 1996. My son Jace, born July 1, 2020, lives with me."
+    obj = {"dependents": [{"name": "Jace", "dob": "2020-07-01"}]}
+    assert about_me_problems("dependents", obj, line, date_roles(line, False, False)) == []
+    assert obj["dependents"][0]["kind"] == "qualifying_child"
+
+
+def test_mother_is_a_relative():
+    line = "Dependent Dora, my mother, born May 5, 1960."
+    obj = {"dependents": [{"name": "Dora", "dob": "1960-05-05", "kind": "qualifying_child"}]}
+    assert about_me_problems("dependents", obj, line, date_roles(line, True, True)) == []
+    assert obj["dependents"][0]["kind"] == "qualifying_relative"
+
+
+def test_bare_name_looks_back_to_sons():
+    line = "Two sons: Theo born January 20, 2016, and Max born August 3, 2021."
+    obj = {"dependents": [{"name": "Theo", "dob": "2016-01-20"}, {"name": "Max", "dob": "2021-08-03"}]}
+    assert about_me_problems("dependents", obj, line, date_roles(line, True, True)) == []
+    assert [d["kind"] for d in obj["dependents"]] == ["qualifying_child"] * 2
+
+
+def test_me_as_dependent_is_a_problem():
+    assert len(about_me_problems("dependents", {"dependents": [{"name": "Me", "dob": "1987-05-01"}]}, MFJ, date_roles(MFJ, False, False))) >= 2
+
+
+def test_spouse_given_my_date_is_dropped():
+    line = "I was born January 15, 1984; my wife was born March 22, 1986."
+    obj = {"dob": "1984-01-15"}
+    assert about_me_problems("spouse_me", obj, line, date_roles(line, False, False)) and "dob" not in obj
+
+
+def test_unstated_relationship_is_a_problem():
+    line = "Born May 5, 1990. Lena was born May 5, 2019, and lives with me."
+    assert about_me_problems("dependents", {"dependents": [{"name": "Lena", "dob": "2019-05-05"}]}, line, date_roles(line, False, False))
+
+
+def test_same_day_birth_dates_keep_both_roles():
+    line = "Married filing jointly. Me: born May 1, 1987. Wife: born May 1, 1987."
+    r = date_roles(line, False, False)
+    assert (r["me"], r["spouse_me"], r["dependents"]) == ("1987-05-01", "1987-05-01", [])

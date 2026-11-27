@@ -171,7 +171,7 @@ TOP_KIND = {"w2": "w2", "f1099int": "f1099int", "f1099div": "f1099div", "f1099ne
             "local": "about_me", "main_home_us": "about_me"}
 
 
-def _extract(model, kind, text, feedback="", n=None):
+def _extract(model, kind, text, feedback="", n=None, roles=None):
     """One model call for one kind on one piece of text, then coerce, verify and coverage (SPEC rules 5, 9, 10)."""
     system = X.HINTS[kind] + " Copy numbers exactly as written. Dates as written. Leave out anything not stated."
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": text + feedback}]
@@ -184,14 +184,15 @@ def _extract(model, kind, text, feedback="", n=None):
     obj, p2 = X.verify(kind, obj, text)
     if kind == "dependents" and n and len(obj.get("dependents", [])) < n:
         p2.append(f"dependents: the text has {n} more birth dates and {len(obj.get('dependents', []))} dependents were read")
-    return obj, p1 + p2 + X.coverage(kind, obj, text)
+    p3 = X.about_me_problems(kind, obj, text, roles) if roles else []
+    return obj, p1 + p2 + p3 + X.coverage(kind, obj, text)
 
 
-def _checked(model, kind, text, n=None):
+def _checked(model, kind, text, n=None, roles=None):
     """Rule 11: retry once with the problems; a problem that survives makes the return stop for a person."""
-    obj, problems = _extract(model, kind, text, n=n)
+    obj, problems = _extract(model, kind, text, n=n, roles=roles)
     if problems:
-        obj, problems = _extract(model, kind, text, "\n\nCheck again. Problems with your last answer: " + "; ".join(problems), n=n)
+        obj, problems = _extract(model, kind, text, "\n\nCheck again. Problems with your last answer: " + "; ".join(problems), n=n, roles=roles)
     return obj, problems
 
 
@@ -225,8 +226,9 @@ def run_v3(model, case):
         if place:
             unread.append(X.unreadable(place))
         got = []
+        roles = X.date_roles(line, have["taxpayer"], have["spouse"])
         for q, n in X.about_me_plan(line, have["taxpayer"], have["spouse"]):
-            obj, problems = _checked(model, q, line, n)
+            obj, problems = _checked(model, q, line, n, roles)
             unread += [X.unreadable(f"{p}: {line}") for p in problems]
             if obj:
                 got.append(("about_me", X.to_about_me(q, obj)))

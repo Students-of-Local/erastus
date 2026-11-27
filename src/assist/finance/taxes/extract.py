@@ -60,7 +60,7 @@ HINTS = {
     "me": "The birth date of the person speaking (I, me). blind is true only if the text says so. can_be_claimed "
           "is true only if the text says someone can claim them.",
     "spouse_me": "The birth date of the speaker's spouse (husband or wife). blind is true only if the text says so.",
-    "dependents": "Each child or relative named in the text with their birth date. kind is qualifying_relative for a "
+    "dependents": "Each child or relative named in the text with their birth date, never me or my spouse. kind is qualifying_relative for a "
                   "parent or other adult relative, else qualifying_child. months_lived is months in the home (12 for all year).",
     "business": "One self-employment business: gross_receipts and each expense by name. business_miles is miles "
                 "driven for business. home_office_sqft is the home office size in square feet.",
@@ -460,21 +460,99 @@ def unreadable(text: str) -> str:
     return "could not read: " + re.sub(r"\s+", " ", text).strip()[:160]
 
 
+_SPOUSE_WORD = re.compile(r"\b(?<!surviving )(spouse|husband|wife)\b", re.I)
+_CHILD_WORDS = re.compile(r"\b(sons?|daughters?|child|children|kids?|step(?:son|daughter)s?|grand(?:son|daughter|child)(?:ren|s)?|nieces?|nephews?|baby)\b", re.I)
+_RELATIVE_WORDS = re.compile(r"\b(?<!single )(mother|father|mom|dad|parents?|grand(?:mother|father|ma|pa)|aunt|uncle|[a-z]+-in-law|relative)\b", re.I)
+_SELF_NAMES = re.compile(r"^\W*(?:i|me|my|you|myself|self|parent|spouse|husband|wife|mom|dad|mother|father)\b", re.I)
+
+
+def date_roles(line: str, have_taxpayer: bool, have_spouse: bool) -> dict:
+    """Rule 16: whose birth date each full date in an about-me line is, read by position.
+
+    The spouse's is the first date after the word spouse, husband or wife; mine is the first other
+    date; every remaining date is a dependent's, each with the words since the date before it."""
+    found = [(m.start(), m.end(), _date(m.group())) for m in _FULL_DATE.finditer(line)]
+    roles = {"me": None, "spouse_me": None, "dependents": []}
+    spouse_at, rest = _SPOUSE_WORD.search(line), list(found)
+    if not have_spouse and spouse_at:
+        after = [d for d in found if d[0] > spouse_at.end()]
+        if after:
+            roles["spouse_me"] = after[0][2]
+            rest.remove(after[0])
+    if not have_taxpayer and rest:
+        roles["me"] = rest[0][2]
+        rest = rest[1:]
+    starts = [0] + [d[1] for d in found]
+    for d in rest:
+        i = found.index(d)
+        roles["dependents"].append({"dob": d[2], "before": line[starts[i]:d[0]], "at": d[0]})
+    return roles
+
+
+def _kind_from(words: str) -> str | None:
+    child, rel = bool(_CHILD_WORDS.search(words)), bool(_RELATIVE_WORDS.search(words))
+    return "qualifying_child" if child and not rel else "qualifying_relative" if rel and not child else None
+
+
+def dependent_kind(roles: dict, n: int) -> str | None:
+    """Rule 16: the kind the words before a dependent's date say, looking back past bare names
+    ("Theo born ..., and Max born ...") to the nearest words that say how they are related."""
+    for d in reversed(roles["dependents"][:n + 1]):
+        kind = _kind_from(d["before"])
+        if kind or _CHILD_WORDS.search(d["before"]) or _RELATIVE_WORDS.search(d["before"]):
+            return kind
+    return None
+
+
+def about_me_problems(kind: str, obj: dict, line: str, roles: dict) -> list[str]:
+    """Rule 16: a birth date the model gives must be the one the line gives that person, and each
+    dependent's kind is the one the line's words say. Fixes the kind in place."""
+    if kind in ("me", "spouse_me"):
+        want, got = roles[kind], obj.get("dob")
+        if want and got and got != want:
+            who = "the speaker" if kind == "me" else "the spouse"
+            obj.pop("dob")
+            return [f"{kind}.dob: {got} is not {who}'s birth date in the text ({want} is)"]
+        return []
+    if kind != "dependents":
+        return []
+    problems, want = [], [d["dob"] for d in roles["dependents"]]
+    deps = obj.get("dependents", [])
+    if sorted(d.get("dob") or "" for d in deps) != sorted(want):
+        problems.append(f"dependents: the birth dates must be exactly {', '.join(want)} (one each), not "
+                        f"{', '.join(str(d.get('dob')) for d in deps) or 'none'}")
+    low = line.lower()
+    for d in deps:
+        name = str(d.get("name", ""))
+        if _SELF_NAMES.search(name):
+            problems.append(f"dependents: {name!r} is the speaker or the spouse, not a dependent")
+        m = re.search(r"\b" + re.escape(name.lower()) + r"\b", low) if name.strip() else None
+        at = m.start() if m else -1
+        if at >= 0:
+            nxt = next((r["dob"] for r in roles["dependents"] if r["at"] > at), None)
+            if nxt and d.get("dob") and d["dob"] != nxt:
+                problems.append(f"dependents: {name} was born {nxt}, not {d['dob']}")
+        if d.get("dob") in want:
+            k = dependent_kind(roles, want.index(d["dob"]))
+            if k:
+                d["kind"] = k
+            else:
+                problems.append(f"dependents: the text does not say how {name or d['dob']} is related to me")
+    return problems
+
+
 def about_me_plan(line: str, have_taxpayer: bool, have_spouse: bool) -> list[tuple[str, int | None]]:
     """Rule 12: which about-me questions to ask for this line, and how many dependents."""
     plan: list[tuple[str, int | None]] = []
-    dates = len(_FULL_DATE.findall(line))
     if _STATUS_WORDS.search(line):
         plan.append(("status", None))
-    taken = 0
-    if dates and not have_taxpayer:
+    roles = date_roles(line, have_taxpayer, have_spouse)
+    if roles["me"]:
         plan.append(("me", None))
-        taken += 1
-    if dates > taken and not have_spouse and _SPOUSE.search(line):
+    if roles["spouse_me"]:
         plan.append(("spouse_me", None))
-        taken += 1
-    if dates - taken > 0:
-        plan.append(("dependents", dates - taken))
+    if roles["dependents"]:
+        plan.append(("dependents", len(roles["dependents"])))
     return plan
 
 

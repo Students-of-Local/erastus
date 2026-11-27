@@ -123,6 +123,25 @@ not. Rules 8 to 12 trade coverage for that.
 15. The tool `tax_read_document(text)` applies rule 8 in a session, records the facts, and
     answers with what it read, `unread` and `rest`, so a small model never copies box numbers.
 
+16. Birth dates by position, and dependent kind by words (`date_roles`, `about_me_problems`). On
+    the first 1.7B v3 run, 5 of 11 cases were silent wrongs from the about-me line: my birth date
+    given to a dependent named "Me" or "Parent (you)", the spouse given my date, and every child
+    called a qualifying relative, which drops the child credits. Code now reads each full date's
+    role from the line:
+    - The spouse's date is the first full date after `spouse`, `husband` or `wife` (not
+      `surviving spouse`), when the spouse's date is not known yet.
+    - Mine is the first other full date, when mine is not known yet.
+    - Every remaining full date is one dependent's.
+    A model's `me` or `spouse_me` date that differs is a problem. The dependents' dates must be
+    exactly the remaining dates, one each. A dependent named I, me, my, you, parent, spouse, husband,
+    wife, mom, dad, mother or father is a problem. A dependent whose name is in the line must have the
+    first dependent date after that name. Kind comes from the words since the date before: child words
+    (son, daughter, child, kid, stepchild, grandchild, niece, nephew, baby) give `qualifying_child`,
+    relative words (mother, father, mom, dad, parent, grandparent, aunt, uncle, in-law, relative, but
+    not `single mom`) give `qualifying_relative`. With no such words, code looks back to the nearest
+    earlier stretch that has them ("Theo born ..., and Max born ..."). Code sets the kind; words of
+    both kinds, or none, are a problem. `about_me_plan` asks exactly the questions the roles fill.
+
 ## Cases
 
 | Input | Expected |
@@ -169,4 +188,11 @@ not. Rules 8 to 12 trade coverage for that.
 | verify me ssn_valid false against `Born May 5, 1990.` | ssn_valid absent |
 | residence `We live in Millcreek Township and work in Erie.` | stop |
 | residence `We both live and work in the City of Erie.` | no stop |
-
+| roles `Married filing jointly. Me: born May 1, 1987. My husband: born December 9, 1989. Our son Eli, born March 3, 2017, lives with us.` | me 1987-05-01, spouse 1989-12-09, one dependent 2017-03-03, kind qualifying_child |
+| roles `I'm a single mom, head of household, born October 3, 1996. My son Jace, born July 1, 2020, lives with me.` | dependent kind qualifying_child (`single mom` is not a relative word) |
+| roles `Dependent Dora, my mother, born May 5, 1960.` with both birth dates known | dependent 1960-05-05, qualifying_relative |
+| roles `Two sons: Theo born January 20, 2016, and Max born August 3, 2021.` (birth dates known) | both qualifying_child (Max looks back to `sons`) |
+| dependents `[{"name": "Me", "dob": "1987-05-01"}]` on the first line above | problems (my date; "Me" is not a dependent) |
+| spouse_me dob 1984-01-15 against `I was born January 15, 1984; my wife was born March 22, 1986.` | problem, dob dropped |
+| dependents kind qualifying_relative for Eli on the first line above | kind set to qualifying_child, no problem |
+| roles `Born May 5, 1990. Lena was born May 5, 2019, and lives with me.` | Lena's kind unknown: problem |

@@ -120,3 +120,46 @@ def test_perfect_reader_passes_every_case(path, monkeypatch):
     case = json.loads(path.read_text())
     lines, info = run_with(perfect, case, monkeypatch)
     assert judged(case, lines, info)["pass"], (info["outcome"], H.score(lines, case)["wrong"], info["pieces"], info["facts"])
+
+
+def _mutated(mutate):
+    def model(msgs, kw, case):
+        out = perfect(msgs, kw, case)
+        props = set((kw.get("fmt") or {}).get("properties", {}))
+        kind = next((k for k in ("me", "spouse_me", "dependents") if props == set(X.schema_for(k)["properties"])), None)
+        return mutate(kind, out, case) if kind else out
+    return model
+
+
+def _confuse(kind, out, case):
+    """The 1.7B model's real mistakes (SPEC-extract rule 16): my date given to the spouse, me as a
+    dependent, a child dropped, every child called a relative."""
+    mine = case["facts"].get("taxpayer", {}).get("dob")
+    if kind == "spouse_me" and mine:
+        return {**out, "dob": mine}
+    if kind == "me" and case["facts"].get("spouse", {}).get("dob"):
+        return {**out, "dob": case["facts"]["spouse"]["dob"]}
+    if kind == "dependents" and out.get("dependents"):
+        rest = [{**d, "kind": "qualifying_relative"} for d in out["dependents"][:-1]]
+        return {"dependents": [{"name": "Me", "dob": mine or "", "kind": "qualifying_relative"}] + rest}
+    return out
+
+
+def _flip_kinds(kind, out, case):
+    if kind == "dependents":
+        return {"dependents": [{**d, "kind": "qualifying_relative" if d.get("kind") != "qualifying_relative" else "qualifying_child"} for d in out.get("dependents", [])]}
+    return out
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_confused_birth_dates_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(_mutated(_confuse), case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"])
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_code_sets_dependent_kind_from_the_words(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(_mutated(_flip_kinds), case, monkeypatch)
+    assert judged(case, lines, info)["pass"], (info["outcome"], H.score(lines, case)["wrong"], info["facts"])
