@@ -592,6 +592,34 @@ def about_me_problems(kind: str, obj: dict, line: str, roles: dict) -> list[str]
     return problems
 
 
+_STATUS_READ = [("qss", r"surviving spouse|widow|\bqss\b"), ("hoh", r"head of household|\bhoh\b"),
+                ("mfs", r"filing separately|\bseparately\b|\bmfs\b"), ("mfj", r"jointly|joint return|\bmfj\b"),
+                ("single", r"\bsingle\b|unmarried|not married")]
+
+
+def status_from_words(line: str) -> str | None:
+    """Rule 23: the filing status a line names, most specific first ("single parent, head of
+    household" is hoh)."""
+    for status, words in _STATUS_READ:
+        if re.search(words, line, re.I):
+            return status
+    return None
+
+
+def status_problems(kind: str, obj: dict, line: str) -> list[str]:
+    """Rule 23: a model's filing status must be the one the words name. Drops it in place if not."""
+    if kind != "status" or "filing_status" not in obj:
+        return []
+    want = status_from_words(line)
+    if want and obj["filing_status"] != want:
+        got = obj.pop("filing_status")
+        return [f"status.filing_status: {got} is not what the text says ({want})"]
+    if not want:
+        obj.pop("filing_status")
+        return ["status.filing_status: the text does not name a filing status"]
+    return []
+
+
 def about_me_plan(line: str, have_taxpayer: bool, have_spouse: bool) -> list[tuple[str, int | None]]:
     """Rule 12: which about-me questions to ask for this line, and how many dependents."""
     plan: list[tuple[str, int | None]] = []

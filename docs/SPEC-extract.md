@@ -191,6 +191,16 @@ not. Rules 8 to 12 trade coverage for that.
     `tax_add_529_calls` carry a sentence that states each contribution. Eval variants v0 and v1
     keep the tools as they were before this rule (`_unchecked` in `evals/harness/run.py`).
 
+23. Filing status by words (`status_from_words`). On the 8B v3 run, 5 married couples filing
+    jointly came back `single`: 5 silent wrongs. Code reads the status the line names, most
+    specific first: surviving spouse, widow or qss gives `qss`; head of household or hoh gives
+    `hoh`; separately or mfs gives `mfs`; jointly, joint return or mfj gives `mfj`; single,
+    unmarried or not married gives `single`. A model's status that differs, or a status on a line
+    that names none, is dropped with a problem. A required answer (`filing_status`, a birth date)
+    that the model leaves out is a problem too, so it is asked again before the return stops.
+    The harness also asks once more, with the assistant turn started as `{`, when a schema answer
+    comes back empty: LFM2.5 8B thinks even with `think: false` and runs out of tokens.
+
 ## Cases
 
 | Input | Expected |
@@ -265,3 +275,6 @@ not. Rules 8 to 12 trade coverage for that.
 | tax_add_business gross_receipts 2400, supplies 400, advertising 3900 with text `Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00.` | error, nothing recorded |
 | tax_add_business gross_receipts 2400 only, same text, then tax_compute | needs_human |
 | tax_set_payments federal_estimated 1500 with text `... 1,500.00 each quarter (6,000.00 total)` | error |
+| status_from_words `Single parent, head of household, born September 9, 1988.` | `hoh` |
+| status_from_words `Filing status mfj.` | `mfj` |
+| status `single` against `Married filing jointly. Me: born May 1, 1987.` | dropped, problem |

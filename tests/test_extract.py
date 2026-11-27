@@ -367,3 +367,14 @@ def test_before_variants_keep_the_unchecked_tools():
         assert "text" not in t.required
         if t.name in ("tax_set_deductions", "tax_add_business", "tax_set_payments", "tax_add_529"):
             assert "text" not in t.parameters
+
+
+def test_status_from_words_rule_23():
+    from assist.finance.taxes.extract import status_from_words, status_problems
+    assert status_from_words("Single parent, head of household, born September 9, 1988.") == "hoh"
+    assert status_from_words("We're married filing jointly.") == "mfj"
+    assert status_from_words("Filing status mfj. Me: born March 1, 1958.") == "mfj"
+    assert status_from_words("I'm not married. I file head of household.") == "hoh"
+    assert status_from_words("I'm single, born March 14, 1993.") == "single"
+    obj = {"filing_status": "single"}
+    assert status_problems("status", obj, "Married filing jointly. Me: born May 1, 1987.") and obj == {}

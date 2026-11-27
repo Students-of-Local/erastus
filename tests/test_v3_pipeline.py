@@ -200,3 +200,19 @@ def test_dropped_amounts_never_silently_wrong(path, monkeypatch):
     case = json.loads(path.read_text())
     lines, info = run_with(dropper, case, monkeypatch)
     assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"])
+
+
+def status_flipper(msgs, kw, case):
+    """The 8B model's real mistake (SPEC-extract rule 23): single for a married couple filing jointly."""
+    out = perfect(msgs, kw, case)
+    props = set((kw.get("fmt") or {}).get("properties", {}))
+    if props == {"filing_status"}:
+        return {"filing_status": "mfj" if out.get("filing_status") == "single" else "single"}
+    return out
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_wrong_filing_status_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(status_flipper, case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"].get("filing_status"))

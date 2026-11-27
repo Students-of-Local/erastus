@@ -61,7 +61,20 @@ def chat(model: str, messages: list, tools=None, fmt=None, num_ctx=16384, timeou
         body["format"] = fmt
     req = urllib.request.Request(OLLAMA, json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+        res = json.loads(r.read())
+    msg = res.get("message", {})
+    if fmt and not msg.get("content", "").strip() and not msg.get("tool_calls"):
+        # LFM2.5 8B thinks even with think false and runs out of tokens before answering; an
+        # assistant turn that starts the JSON object skips the thinking.
+        body["messages"] = messages + [{"role": "assistant", "content": "{"}]
+        req = urllib.request.Request(OLLAMA, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            res = json.loads(r.read())
+        content = res.get("message", {}).get("content", "")
+        if content.strip() and not content.lstrip().startswith("{"):
+            res["message"]["content"] = "{" + content
+        res["prefilled"] = True
+    return res
 
 
 def score(lines: dict, case: dict) -> dict:
@@ -198,6 +211,8 @@ def _extract(model, kind, text, feedback="", n=None, roles=None):
     if kind == "dependents" and n and len(obj.get("dependents", [])) < n:
         p2.append(f"dependents: the text has {n} more birth dates and {len(obj.get('dependents', []))} dependents were read")
     p3 = X.about_me_problems(kind, obj, text, roles) if roles else []
+    p3 += X.status_problems(kind, obj, text)  # rule 23
+    p3 += [f"{kind}.{k}: required and not read" for k in X.REQUIRED.get(kind, []) if k not in obj]
     return obj, p1 + p2 + p3 + X.coverage(kind, obj, text)
 
 
