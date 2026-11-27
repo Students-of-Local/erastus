@@ -1,0 +1,243 @@
+"""Tax tools for a model: one tool per source document, then compute and explain.
+
+The model copies numbers off documents into these tools; it never does tax arithmetic. Each
+add-tool validates its own arguments against facts.py and answers with what to do next, so a
+small model can walk the interview one step at a time. There is no tool that files, submits or
+transmits a return (SPEC case 13).
+"""
+
+from __future__ import annotations
+
+import copy
+
+from assist.core.registry import Tool, boolean, integer, num, text
+
+from . import facts as F
+from .engine import compute
+
+KEY_LINES = [
+    "f1040.1z", "f1040.2b", "f1040.3b", "f1040.8", "f1040.9", "f1040.10", "f1040.11a", "f1040.12e",
+    "f1040.13a", "f1040.13b", "f1040.15", "f1040.16", "f1040.19", "f1040.22", "f1040.23", "f1040.24",
+    "f1040.25d", "f1040.27a", "f1040.28", "f1040.29", "f1040.33", "f1040.34", "f1040.37",
+    "pa40.9", "pa40.11", "pa40.12", "pa40.21", "pa40.26", "pa40.29", "eit.8", "eit.9", "eit.14", "eit.16", "lst.owed",
+]
+
+# The intake questions a VITA preparer must ask (Form 13614-C) that change this return.
+INTERVIEW = [
+    ("filing_status", "Marital status on Dec 31, 2025, and who lived with you? (decides filing status)"),
+    ("taxpayer.dob", "Your date of birth? (65+ and age tests)"),
+    ("taxpayer.can_be_claimed", "Can anyone claim you as a dependent?"),
+    ("dependents", "Who lived with you, their birth dates, relationship, months in your home, SSNs?"),
+    ("documents", "Every W-2, 1099, 1098-T and other tax form you received?"),
+    ("unsupported_documents", "Any Social Security, pension, stock sale, 1099-K, marketplace (1095-A), rental or K-1 forms?"),
+    ("businesses", "Did you work for yourself, and what did it cost you (supplies, miles, phone)?"),
+    ("deductions", "Mortgage interest, property tax, medical bills, gifts to charity, student loan interest?"),
+    ("payments", "Estimated tax payments to the IRS, PA or the local collector in 2025?"),
+    ("pa", "Contributions to a 529, ABLE or HSA account? Online purchases with no PA sales tax?"),
+    ("local", "Which municipality did you live in, and where did you work?"),
+]
+
+
+def _params(spec: dict, skip: tuple = ()) -> dict:
+    out = {}
+    for k, v in spec.items():
+        if k in skip:
+            continue
+        if v == F.NUM:
+            out[k] = num(k.replace("_", " "))
+        elif v == F.INT:
+            out[k] = integer(k.replace("_", " "))
+        elif v == F.BOOL:
+            out[k] = boolean(k.replace("_", " "))
+        elif v == F.DATE:
+            out[k] = text("date YYYY-MM-DD")
+        elif isinstance(v, tuple):
+            out[k] = text(k, list(v))
+        elif v == F.STR:
+            out[k] = text(k.replace("_", " "))
+    return out
+
+
+def _facts(session: dict) -> dict:
+    return session.setdefault("tax_facts", {"filing_status": None, "taxpayer": {}})
+
+
+def _next(session: dict) -> str:
+    f = _facts(session)
+    if not f.get("filing_status") or not f["taxpayer"].get("dob"):
+        return "Call tax_start with filing_status and taxpayer_dob."
+    if not any(f.get(k) for k in ("w2", "f1099int", "f1099div", "f1099nec", "f1099g", "businesses", "f1098t")):
+        return "Add each tax document: tax_add_w2, tax_add_1099int, tax_add_1099div, tax_add_1099nec, tax_add_1099g, tax_add_1098t, tax_add_business."
+    return "Add any remaining documents, deductions (tax_set_deductions) and payments (tax_set_payments), then call tax_compute."
+
+
+def _ok(session: dict, what: str) -> dict:
+    out = {"ok": True, "saved": what}
+    if session.get("guide", True):
+        out["next"] = _next(session)
+    return out
+
+
+def _add(kind: str, spec: dict):
+    def handler(args: dict, session: dict) -> dict:
+        item = {k: v for k, v in args.items() if v is not None}
+        errors: list[str] = []
+        F._check(item, spec, kind, errors)
+        if errors:
+            return {"error": "; ".join(errors)}
+        _facts(session).setdefault(kind, []).append(item)
+        return _ok(session, f"{kind} #{len(_facts(session)[kind])}")
+    return handler
+
+
+def start(args: dict, session: dict) -> dict:
+    status = args.get("filing_status")
+    if status not in F.STATUSES:
+        return {"error": f"filing_status must be one of {list(F.STATUSES)}"}
+    f = {"filing_status": status, "taxpayer": {"dob": args.get("taxpayer_dob")}}
+    for src, dst in (("taxpayer_blind", "blind"), ("taxpayer_can_be_claimed", "can_be_claimed")):
+        if args.get(src) is not None:
+            f["taxpayer"][dst] = args[src]
+    if args.get("spouse_dob"):
+        f["spouse"] = {"dob": args["spouse_dob"]}
+        if args.get("spouse_blind") is not None:
+            f["spouse"]["blind"] = args["spouse_blind"]
+    if args.get("municipality"):
+        f["local"] = {"municipality": args["municipality"]}
+    errors = F.validate({k: v for k, v in f.items()})
+    if errors:
+        return {"error": "; ".join(errors)}
+    session["tax_facts"] = f
+    return _ok(session, "profile")
+
+
+def add_dependent(args: dict, session: dict) -> dict:
+    d = {"name": args.get("name"), "dob": args.get("dob")}
+    rename = {"relationship": "relationship", "months_lived_with_you": "months_lived", "has_ssn": "ssn_valid",
+              "full_time_student": "full_time_student", "permanently_disabled": "disabled", "kind": "kind"}
+    for a, k in rename.items():
+        if args.get(a) is not None:
+            d[k] = args[a]
+    errors: list[str] = []
+    F._check(d, F.DEPENDENT, "dependent", errors)
+    if errors:
+        return {"error": "; ".join(errors)}
+    _facts(session).setdefault("dependents", []).append(d)
+    return _ok(session, f"dependent {d['name']}")
+
+
+def add_w2(args: dict, session: dict) -> dict:
+    a = dict(args)
+    code, amt = a.pop("box12_code", None), a.pop("box12_amount", None)
+    if code and amt is not None:
+        a["box12"] = [{"code": code, "amount": amt}]
+    return _add("w2", F.W2)(a, session)
+
+
+def set_dict(kind: str, spec: dict):
+    def handler(args: dict, session: dict) -> dict:
+        item = {k: v for k, v in args.items() if v is not None}
+        errors: list[str] = []
+        F._check(item, spec, kind, errors)
+        if errors:
+            return {"error": "; ".join(errors)}
+        _facts(session).setdefault(kind, {}).update(item)
+        return _ok(session, kind)
+    return handler
+
+
+def set_payments(args: dict, session: dict) -> dict:
+    pa_keys = {"pa_ue_expenses_taxpayer": "ue_expenses_taxpayer", "pa_ue_expenses_spouse": "ue_expenses_spouse",
+               "pa_use_tax": "use_tax", "pa_other_eligibility_income": "other_eligibility_income",
+               "pa_hsa_taxpayer": "hsa_taxpayer", "pa_hsa_spouse": "hsa_spouse"}
+    pay = {k: v for k, v in args.items() if k not in pa_keys and v is not None}
+    pa = {pa_keys[k]: v for k, v in args.items() if k in pa_keys and v is not None}
+    r = set_dict("payments", F.PAYMENTS)(pay, session)
+    if "error" in r:
+        return r
+    return set_dict("pa", F.PA)(pa, session)
+
+
+def add_529(args: dict, session: dict) -> dict:
+    item = {"owner": args.get("owner", "taxpayer"), "beneficiary": args["beneficiary"], "amount": args["amount"]}
+    _facts(session).setdefault("pa", {}).setdefault("contributions_529", []).append(item)
+    return _ok(session, f"529 contribution for {item['beneficiary']}")
+
+
+def note_document(args: dict, session: dict) -> dict:
+    _facts(session).setdefault("unsupported_documents", []).append(args["document"])
+    known = F.UNSUPPORTED.get(args["document"].lower())
+    return {"ok": True, "saved": args["document"], "note": (known[0] + ": a person must prepare this part.") if known else "Recorded for the human reviewer."}
+
+
+def do_compute(args: dict, session: dict) -> dict:
+    out = compute(copy.deepcopy(_facts(session)))
+    session["tax_result"] = out
+    if out["outcome"] == "invalid":
+        return out
+    lines = {k: out["lines"][k] for k in KEY_LINES if k in out["lines"]}
+    flags = [f"{f['level'].upper()}: {f['message']}" for f in out["flags"] if f["code"] != "human_review"]
+    return {"outcome": out["outcome"], "status": out["status"], "key_lines": lines, "flags": flags,
+            "say": "Show the key lines and every flag. Say this is prepared only; a person must review, sign and file."}
+
+
+def explain(args: dict, session: dict) -> dict:
+    res = session.get("tax_result")
+    if not res:
+        return {"error": "Call tax_compute first."}
+    line = args["line"]
+    if line not in res["lines"]:
+        near = [k for k in res["lines"] if k.startswith(line.split(".")[0])][:20]
+        return {"error": f"no line {line}; lines on that form: {near}"}
+    return {"line": line, "value": res["lines"][line], "source": res["cites"].get(line, "arithmetic from the lines above on the same form")}
+
+
+def show_facts(args: dict, session: dict) -> dict:
+    return {"facts": _facts(session), "errors": F.validate(_facts(session))}
+
+
+def interview(args: dict, session: dict) -> dict:
+    return {"ask_each": [q for _, q in INTERVIEW], "rule": "Ask every question even if the answer seems obvious (Form 13614-C intake)."}
+
+
+_owner = {"owner": text("whose form", list(F.OWNERS))}
+TOOLS = [
+    Tool("tax_interview", "List the intake questions to ask before preparing a return.", {}, interview, "assist-taxes"),
+    Tool("tax_start", "Start a 2025 return. Call first.", {
+        "filing_status": text("filing status", list(F.STATUSES)), "taxpayer_dob": text("YYYY-MM-DD"),
+        "taxpayer_blind": boolean("blind"), "taxpayer_can_be_claimed": boolean("someone can claim the taxpayer as a dependent"),
+        "spouse_dob": text("YYYY-MM-DD, joint returns"), "spouse_blind": boolean("spouse blind"),
+        "municipality": text("PA municipality of residence, e.g. ERIE CITY"),
+    }, start, "assist-taxes", ["filing_status", "taxpayer_dob"]),
+    Tool("tax_add_dependent", "Add one dependent.", {
+        "name": text("first name"), "dob": text("YYYY-MM-DD"), "relationship": text("son, daughter, niece..."),
+        "months_lived_with_you": integer("months in your home in 2025"), "has_ssn": boolean("has a valid SSN"),
+        "full_time_student": boolean("full-time student"), "permanently_disabled": boolean("permanently disabled"),
+        "kind": text("dependent type", ["qualifying_child", "qualifying_relative"]),
+    }, add_dependent, "assist-taxes", ["name", "dob"]),
+    Tool("tax_add_w2", "Add one Form W-2. Copy the box numbers exactly.", {
+        **_params(F.W2, skip=("box12",)), "box12_code": text("box 12 code letter"), "box12_amount": num("box 12 amount"),
+    }, add_w2, "assist-taxes", ["box1"]),
+    Tool("tax_add_1099int", "Add one Form 1099-INT.", _params(F.F1099INT), _add("f1099int", F.F1099INT), "assist-taxes", ["box1"]),
+    Tool("tax_add_1099div", "Add one Form 1099-DIV.", _params(F.F1099DIV), _add("f1099div", F.F1099DIV), "assist-taxes", ["box1a"]),
+    Tool("tax_add_1099nec", "Add one Form 1099-NEC.", _params(F.F1099NEC), _add("f1099nec", F.F1099NEC), "assist-taxes", ["box1"]),
+    Tool("tax_add_1099g", "Add one Form 1099-G (unemployment box 1, state refund box 2).", _params(F.F1099G), _add("f1099g", F.F1099G), "assist-taxes"),
+    Tool("tax_add_1098t", "Add one Form 1098-T for a student.", _params(F.F1098T), _add("f1098t", F.F1098T), "assist-taxes", ["box1"]),
+    Tool("tax_add_business", "Add one self-employment business (Schedule C) with its income and costs.", _params(F.BUSINESS), _add("businesses", F.BUSINESS), "assist-taxes", ["gross_receipts"]),
+    Tool("tax_set_deductions", "Set itemized deductions and adjustments for the year.", _params(F.DEDUCTIONS), set_dict("deductions", F.DEDUCTIONS), "assist-taxes"),
+    Tool("tax_set_payments", "Set estimated payments and PA extras.", {
+        **_params(F.PAYMENTS), "pa_ue_expenses_taxpayer": num("PA Schedule UE total"), "pa_ue_expenses_spouse": num("PA Schedule UE total, spouse"),
+        "pa_use_tax": num("PA use tax owed"), "pa_other_eligibility_income": num("Schedule SP lines 3-10 nontaxable income"),
+        "pa_hsa_taxpayer": num("HSA contributions"), "pa_hsa_spouse": num("HSA contributions, spouse"),
+    }, set_payments, "assist-taxes"),
+    Tool("tax_add_529", "Add a 529 college savings contribution (PA deduction).", {
+        **_owner, "beneficiary": text("child's name"), "amount": num("dollars contributed in 2025"),
+    }, add_529, "assist-taxes", ["beneficiary", "amount"]),
+    Tool("tax_note_document", "Record a tax document this skill does not cover (SSA-1099, 1099-R, 1099-B, 1099-K, 1095-A, K-1...).", {
+        "document": text("form name, e.g. SSA-1099"),
+    }, note_document, "assist-taxes", ["document"]),
+    Tool("tax_compute", "Compute the federal, PA-40 and local returns from everything added.", {}, do_compute, "assist-taxes"),
+    Tool("tax_explain", "Explain one line, e.g. f1040.16 or pa40.12, with its official source.", {"line": text("line key")}, explain, "assist-taxes", ["line"]),
+    Tool("tax_show_facts", "Show everything entered so far.", {}, show_facts, "assist-taxes"),
+]
+SCHEMAS = [t.schema()["function"] for t in TOOLS]

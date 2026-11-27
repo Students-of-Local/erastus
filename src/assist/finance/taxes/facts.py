@@ -64,6 +64,9 @@ PAYMENTS = {
 PA = {
     "ue_expenses_taxpayer": NUM, "ue_expenses_spouse": NUM, "other_deductions": NUM,
     "use_tax": NUM, "other_eligibility_income": NUM, "out_of_state_muni_interest": NUM,
+    "contributions_529": [{"owner": OWNERS, "beneficiary": STR, "amount": NUM}],
+    "hsa_taxpayer": NUM, "hsa_spouse": NUM, "able_taxpayer": NUM, "able_spouse": NUM,
+    "student_loan_interest_taxpayer": NUM, "student_loan_interest_spouse": NUM,
 }
 LOCAL = {"municipality": STR, "school_district": STR}
 
