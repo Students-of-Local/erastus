@@ -378,3 +378,13 @@ def test_status_from_words_rule_23():
     assert status_from_words("I'm single, born March 14, 1993.") == "single"
     obj = {"filing_status": "single"}
     assert status_problems("status", obj, "Married filing jointly. Me: born May 1, 1987.") and obj == {}
+
+
+def test_rule_24_counts_zeros_and_graduate():
+    assert read_form("1098-T from Edinboro University (me, graduate student): box 1 6,600.00.")["facts"]["graduate"] is True
+    assert "graduate" not in read_form("1098-T from Gannon (me, undergraduate): box 1 6,600.00.")["facts"]
+    assert verify("f1098t_notes", {"aotc_years_claimed": 0}, "1098-T from X (me): box 1 5,000.00.")[0] == {}
+    assert verify("f1098t_notes", {"aotc_years_claimed": 2}, "An education credit was claimed for me in 2 earlier years.")[0] == {"aotc_years_claimed": 2}
+    out, problems = verify("dependents", {"dependents": [{"name": "Cal", "dob": "2014-03-03", "months_lived": 6}]}, "Cal, my son, born March 3, 2014.")
+    assert out == {} and problems
+    assert verify("deductions", {"student_loan_interest": 0.0, "charity_cash": 3100.0}, "We gave 3,100.00 to our church.") == ({"charity_cash": 3100.0}, [])

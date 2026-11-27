@@ -264,6 +264,7 @@ BOXES = {
 KEY_BOX = {"w2": ("box1",), "f1099int": ("box1",), "f1099div": ("box1a",), "f1099nec": ("box1",),
            "f1099g": ("box1", "box2"), "f1098t": ("box1", "box5")}
 NAME_FIELDS = ("name", "beneficiary", "employer", "payer", "school")
+COUNT_WORDS = {"months_lived": r"month|year", "aotc_years_claimed": r"claim|credit"}
 ITEM_NEEDS = {"contributions_529": ("beneficiary", "amount"), "dependents": ("dob",)}
 TRUE_WORDS = {"blind": r"blind", "can_be_claimed": r"claim", "full_time_student": r"student", "disabled": r"disab",
               "graduate": r"(?<!under)graduate", "half_time": r"half", "felony_drug": r"felony"}
@@ -351,6 +352,8 @@ def read_form(line: str) -> dict:
             out["problems"].append(f"{label} box 1 missing")
     elif need and not any(k in facts for k in need):
         out["problems"].append(f"{label} box {need[0][3:]} missing")
+    if kind == "f1098t" and re.search(TRUE_WORDS["graduate"], title, re.I):
+        facts["graduate"] = True  # rule 24: "(me, graduate student)" in the title says what box 9 says
     out["facts"] = facts
     rest = re.sub(r"\s+", " ", rest)
     if kind == "deductions":
@@ -410,7 +413,16 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
             return items
         key = path.rsplit(".", 1)[-1]
         if spec in (F.NUM, F.INT) and not isinstance(v, bool):
-            if round(float(v), 2) not in allowed and not (spec == F.INT and key in ("months_lived", "aotc_years_claimed")):
+            if key in COUNT_WORDS:  # rule 24: a count the line never mentions is left to the engine
+                if re.search(COUNT_WORDS[key], low):
+                    return v
+                if float(v) == 0 or key != "months_lived":
+                    return None
+                problems.append(f"{path}: {v} months is not in the text")
+                return _BAD
+            if float(v) == 0:
+                return None  # rule 24: a 0 for an unstated amount is the engine's own default
+            if round(float(v), 2) not in allowed:
                 problems.append(f"{path}: {v} is not in the text")
                 return _BAD
             return v

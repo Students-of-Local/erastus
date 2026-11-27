@@ -201,6 +201,18 @@ not. Rules 8 to 12 trade coverage for that.
     The harness also asks once more, with the assistant turn started as `{`, when a schema answer
     comes back empty: LFM2.5 8B thinks even with `think: false` and runs out of tokens.
 
+24. On the 8B run, `pub970-llc-phase` was a silent wrong: the 1098-T line said "(me, graduate
+    student)", the model's notes left `graduate` out and set `aotc_years_claimed` 0, and the
+    engine claimed the American Opportunity credit instead of the Lifetime Learning credit.
+    - `read_form` sets `graduate` true when a 1098-T title says graduate (not undergraduate), as
+      box 9 does.
+    - `aotc_years_claimed` is kept only when the line says claim or credit; otherwise it is
+      absent. `months_lived` is kept only when the line says month or year; a nonzero
+      `months_lived` without those words drops the dependent with a problem, never falling back
+      to the engine's 12.
+    - A 0 the model gives for any other number field is absent, not a problem: 0 is the engine's
+      default. On the same run, zeros for unstated deductions stopped `itemized-mfj-salt`.
+
 ## Cases
 
 | Input | Expected |
@@ -278,3 +290,7 @@ not. Rules 8 to 12 trade coverage for that.
 | status_from_words `Single parent, head of household, born September 9, 1988.` | `hoh` |
 | status_from_words `Filing status mfj.` | `mfj` |
 | status `single` against `Married filing jointly. Me: born May 1, 1987.` | dropped, problem |
+| read_form `1098-T from Edinboro University (me, graduate student): box 1 6,600.00.` | graduate true |
+| verify f1098t_notes aotc_years_claimed 0 against `1098-T from X (me): box 1 5,000.00.` | absent |
+| verify dependents months_lived 6 against `Cal, my son, born March 3, 2014.` | dependent dropped, problem |
+| verify deductions student_loan_interest 0 against any line | absent, no problem |

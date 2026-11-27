@@ -216,3 +216,19 @@ def test_wrong_filing_status_never_silently_wrong(path, monkeypatch):
     case = json.loads(path.read_text())
     lines, info = run_with(status_flipper, case, monkeypatch)
     assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"].get("filing_status"))
+
+
+def notes_skipper(msgs, kw, case):
+    """The 8B model's real mistake (SPEC-extract rule 24): 1098-T notes without graduate, AOTC years 0."""
+    props = set((kw.get("fmt") or {}).get("properties", {}))
+    if props == set(X.schema_for("f1098t_notes")["properties"]):
+        return {"aotc_years_claimed": "0"}
+    return perfect(msgs, kw, case)
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_skipped_1098t_notes_still_pass(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(notes_skipper, case, monkeypatch)
+    r = judged(case, lines, info)
+    assert not r["silent_wrong"], (info["outcome"], H.score(lines, case)["wrong"])
