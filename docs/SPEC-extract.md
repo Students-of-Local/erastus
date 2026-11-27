@@ -153,6 +153,24 @@ not. Rules 8 to 12 trade coverage for that.
     with owners and no amounts. The dependents question sees only the text after my and my
     spouse's birth dates (`date_roles` gives `after_self`); the checks still use the whole line.
 
+19. On a free-text line where every money-shaped amount was used by a value that passed its
+    checks, and no amount is written in words, a value that failed as "not in the text" or "not a
+    number" was an invention, not a missed fact: it is dropped without stopping the return. On the
+    1.7B run, an educator line ("I spent $340 ...") came back with junk mortgage and property tax
+    strings, and a Schedule C line with invented estimated payments; both lines were otherwise read
+    in full. Structural problems (an item without its amount, a wrong birth date, a coverage gap)
+    still stop the return. Rule 5 also reads a date string holding exactly one date inside other
+    words.
+
+20. Labels (`label_problems`). Rule 9 proves an amount is in the text, not that it belongs to the
+    field it was filed under: a donation filed as mortgage interest would pass. For deductions,
+    payments, PA items and a business, each number field with a label in `LABELS` must have its
+    label nearest the amount in its sentence: the nearest label of the kind's own fields before the
+    amount, else the nearest after it ("I spent $340 on classroom supplies"). An amount followed by
+    each, per, every, monthly, weekly or quarterly is per period and never a yearly total. A failure
+    drops the field with a problem, which stops the return (it is not an invention under rule 19).
+    Sums of amounts (rule 9) and fields with no label are not checked by this rule.
+
 ## Cases
 
 | Input | Expected |
@@ -212,3 +230,11 @@ not. Rules 8 to 12 trade coverage for that.
 | tax_add_dependent `{"name": "Dora", "dob": "1960-05-05", "relationship": "mother"}` | kind qualifying_relative |
 | verify pa `{"contributions_529": [{"owner": "spouse", "beneficiary": "Rose"}]}` | entry dropped, problem |
 | roles `We're married filing jointly. I was born January 15, 1984; my wife was born March 22, 1986. Our three children ...` | `after_self` is the end of March 22, 1986 |
+| fully_read `[{"educator_expenses_taxpayer": 340}]` against `I spent $340 on classroom supplies in 2025.` | true |
+| fully_read the same against `I spent $340 on supplies and two hundred on books.` | false (an amount in words) |
+| fully_read business 41,800 and expenses against `gross receipts 41,800.00 (the two 1099-NECs plus 800.00 cash)` with 800 unused | false |
+| coerce me dob `"spouse_me.dob: 1991-06-11"` | `1991-06-11` |
+| label deductions real_estate_tax 9000, mortgage_interest 38500 against `Property tax ...: 38,500.00. 1098 mortgage interest 9,000.00.` | both dropped, problems |
+| label payments federal_estimated 1500 against `federal estimated tax of 1,500.00 each quarter (6,000.00 total)` | dropped (per period) |
+| label payments federal_estimated 6000, local 500 against the same line `... and local estimated tax of 500.00` | kept |
+| label business supplies 600, advertising 2100 against `supplies 2,100.00; advertising 600.00` | both dropped |

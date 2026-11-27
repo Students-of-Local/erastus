@@ -66,7 +66,7 @@ HINTS = {
                 "driven for business. home_office_sqft is the home office size in square feet.",
     "deductions": "Deductions only: mortgage_interest, real_estate_tax (property tax), charity_cash, medical, "
                   "student_loan_interest (Form 1098-E box 1), educator_expenses_taxpayer (classroom supplies).",
-    "payments": "Estimated tax payments only, as yearly totals.",
+    "payments": "Estimated tax payments only, as yearly totals. When the text gives each quarter and a total, use the total.",
     "pa": "Pennsylvania items only. Each 529 contribution goes in contributions_529 with owner and beneficiary.",
     "about_me": "Filing status code: single, mfj (married filing jointly), mfs, hoh (head of household) or qss. "
                 "taxpayer is me and spouse is my spouse. Each child or relative I support is one dependent with "
@@ -141,7 +141,8 @@ def _date(v):
             return datetime.strptime(s, fmt).date().isoformat()
         except ValueError:
             continue
-    return None
+    inside = _ANY_DATE.findall(s)  # rule 5: one clear date inside other words ("spouse_me.dob: 1991-06-11")
+    return _date(inside[0]) if len(inside) == 1 and inside[0] != s else None
 
 
 def _coerce(v, spec, path, problems):
@@ -457,6 +458,26 @@ def line_coverage(objs: list[dict], line: str) -> list[str]:
     return []
 
 
+_NUMBER_WORDS = re.compile(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen)\b", re.I)
+_INVENTED = re.compile(r" is not in the text$| is not a number$")
+
+
+def fully_read(objs: list[dict], line: str) -> bool:
+    """Rule 19: every money-shaped amount in a free-text line was used by a checked value, and no
+    amount is written in words. Then a value that failed its check was an invention, not a miss."""
+    if _NUMBER_WORDS.search(line):
+        return False
+    plain = _ANY_DATE.sub(" ", line)
+    used = set().union(*(_numbers(o) for o in objs)) if objs else set()
+    shaped = [round(a, 2) for a in money_amounts(" ".join(m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain)))]
+    return bool(shaped) and all(a in used for a in shaped)
+
+
+def inventions(problems: list[str]) -> list[str]:
+    """Rule 19: the problems that are one invented value each (a number or name not in the text)."""
+    return [p for p in problems if _INVENTED.search(p)]
+
+
 def keep(kind: str, obj: dict) -> bool:
     """Rule 11: an object that is empty after checks, or a business with no numbers, is dropped."""
     return bool(obj) and (kind != "business" or bool(_numbers(obj)))
@@ -584,3 +605,81 @@ def residence_problem(line: str) -> str | None:
 def has_amounts(line: str) -> bool:
     """A line with a digit outside its dates may hold an amount for a model to read."""
     return bool(re.search(r"\d", _ANY_DATE.sub(" ", line)))
+
+
+# ---------------------------------------------------------------- rule 20: labels
+
+_L = {
+    "mortgage_interest": r"mortgage", "real_estate_tax": r"property tax|real estate|school tax|county tax|city tax|township tax",
+    "personal_property_tax": r"personal property|car tax|vehicle tax", "medical": r"medical|doctor|dental|hospital|prescription",
+    "charity_cash": r"charit|donat|church|tithe|gifts? to", "charity_noncash": r"charit|donat|church",
+    "student_loan_interest": r"student loan", "educator_expenses_taxpayer": r"classroom|teacher|educator",
+    "educator_expenses_spouse": r"classroom|teacher|educator", "state_local_tax_paid_other": r"sales tax|state (?:and|or) local|state income tax",
+    "federal_estimated": r"federal|\birs\b|1040-?es", "federal_prior_overpayment": r"overpayment|applied from",
+    "pa_estimated": r"\bpa\b|pennsylvania|state", "pa_prior_credit": r"overpayment|applied from|credit", "pa_extension": r"extension",
+    "local_estimated_taxpayer": r"local|\beit\b|berkheimer|earned income tax", "local_estimated_spouse": r"local|\beit\b|berkheimer|earned income tax",
+    "gross_receipts": r"gross receipts|receipts|sales|revenue|took in", "returns": r"returns|refunds|allowances",
+    "cogs": r"cost of goods|inventory|materials for resale", "business_miles": r"miles?\b|drove|mileage",
+    "parking_tolls": r"parking|tolls?\b", "home_office_sqft": r"home office|square feet|sq\.? ?ft",
+    "advertising": r"advertis|marketing|\bads?\b", "car_actual": r"car expenses|vehicle expenses|gas\b|fuel",
+    "commissions": r"commission", "contract_labor": r"contract", "depreciation": r"depreciation|section 179",
+    "insurance": r"insurance", "interest_mortgage": r"mortgage", "interest_other": r"(?<!mortgage )interest",
+    "legal_professional": r"legal|lawyer|attorney|accountant|accounting|professional", "office": r"office",
+    "rent_vehicles": r"lease|rent", "rent_other": r"(?<!vehicle )(?<!equipment )rent", "repairs": r"repair|maintenance", "supplies": r"suppl",
+    "taxes_licenses": r"license|permit", "travel": r"travel|airfare|hotel|lodging", "meals": r"meals?\b|food|dinner|lunch",
+    "utilities": r"utilit|phone|internet|electric", "wages": r"wages|payroll", "other": r"other|software|subscription|dues",
+    "hsa_taxpayer": r"\bhsa\b|health savings", "hsa_spouse": r"\bhsa\b|health savings", "able_taxpayer": r"\bable\b",
+    "able_spouse": r"\bable\b", "ue_expenses_taxpayer": r"unreimbursed", "ue_expenses_spouse": r"unreimbursed",
+    "use_tax": r"use tax", "out_of_state_muni_interest": r"municipal|\bmuni\b",
+    "student_loan_interest_taxpayer": r"student loan", "student_loan_interest_spouse": r"student loan",
+}
+LABELS = {k: re.compile(v, re.I) for k, v in _L.items()}
+_KIND_LABELS = {kind: re.compile("|".join(f"(?:{_L[k]})" for k in dict.fromkeys(SPECS[kind]) if k in _L), re.I)
+                for kind in ("deductions", "payments", "pa", "business")}
+_PER_PERIOD = re.compile(r"^\W{0,3}(?:each|per|every|a (?:month|week|quarter)|monthly|weekly|quarterly|biweekly)\b", re.I)
+_SENTENCE_END = re.compile(r"[.;](?=\s|$)")
+
+
+def _label_at(line: str, start: int, end: int, labels: re.Pattern) -> str:
+    """The label word nearest an amount in its sentence: before it, else after it. Only the labels of
+    the kind's own fields compete."""
+    s0 = max([m.end() for m in _SENTENCE_END.finditer(line, 0, start)], default=0)
+    m1 = _SENTENCE_END.search(line, end)
+    before = list(labels.finditer(line, s0, start))
+    if before:
+        last = max(m.end() for m in before)
+        return " ".join(m.group() for m in before if m.end() == last)
+    after = labels.search(line, end, m1.start() if m1 else len(line))
+    return after.group() if after else ""
+
+
+def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
+    """Rule 20: an amount a model files under a field must carry that field's label in the text, and a
+    per-period amount ("1,500.00 each quarter") is never a total. Sums of amounts are not checked here."""
+    if kind not in ("deductions", "payments", "pa", "business"):
+        return obj, []
+    problems: list[str] = []
+    dates = [m.span() for m in _ANY_DATE.finditer(line)]
+    spots = [(m.start(), m.end(), float(m.group().replace("$", "").replace(",", "")))
+             for m in _MONEY.finditer(line) if not any(a <= m.start() < b for a, b in dates)]
+
+    def check(o: dict, path: str) -> dict:
+        out = {}
+        for k, v in o.items():
+            if k not in LABELS or isinstance(v, bool) or not isinstance(v, (int, float)):
+                out[k] = v
+                continue
+            at = [(a, b) for a, b, x in spots if round(x, 2) == round(float(v), 2)]
+            if not at:
+                out[k] = v  # a sum of amounts (rule 9) has no single place to label
+                continue
+            if all(_PER_PERIOD.search(line[b:b + 20]) for a, b in at):
+                problems.append(f"{path}.{k}: {v:g} is an amount per period in the text, not a yearly total")
+            elif not any(LABELS[k].search(_label_at(line, a, b, _KIND_LABELS[kind])) for a, b in at):
+                problems.append(f"{path}.{k}: {v:g} is labeled {_label_at(line, *at[0], _KIND_LABELS[kind])!r} in the text, not {k}")
+            else:
+                out[k] = v
+        return out
+    if kind == "business":
+        return check(obj, "business"), problems
+    return check(obj, kind), problems

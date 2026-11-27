@@ -163,3 +163,23 @@ def test_code_sets_dependent_kind_from_the_words(path, monkeypatch):
     case = json.loads(path.read_text())
     lines, info = run_with(_mutated(_flip_kinds), case, monkeypatch)
     assert judged(case, lines, info)["pass"], (info["outcome"], H.score(lines, case)["wrong"], info["facts"])
+
+
+
+
+def swapper(msgs, kw, case):
+    """Reads every amount right but files two of them under each other's fields."""
+    out = perfect(msgs, kw, case)
+    if isinstance(out, dict) and "kinds" not in out:
+        nums = [k for k, v in out.items() if isinstance(v, str) and k in X.LABELS]
+        if len(nums) >= 2:
+            a, b = nums[0], nums[1]
+            out = {**out, a: out[b], b: out[a]}
+    return out
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_swapped_fields_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(swapper, case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], info["facts"])

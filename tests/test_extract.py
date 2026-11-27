@@ -293,3 +293,29 @@ def test_after_self_ends_at_spouse_date():
     line = "We're married filing jointly. I was born January 15, 1984; my wife was born March 22, 1986. Our three children: Nora born February 2, 2011."
     r = date_roles(line, False, False)
     assert line[r["after_self"]:].startswith(". Our three children")
+
+
+def test_fully_read_rule_19():
+    from assist.finance.taxes.extract import fully_read, inventions
+    used = [{"educator_expenses_taxpayer": 340.0}]
+    assert fully_read(used, "I spent $340 of my own money on classroom supplies in 2025 and have the receipts.")
+    assert not fully_read(used, "I spent $340 on supplies and two hundred on books.")
+    assert not fully_read([{"gross_receipts": 41800.0}], "total gross receipts 41,800.00 (the two 1099-NECs plus 800.00 cash)")
+    assert inventions(["a: 1100.0 is not in the text", "pa.contributions_529: an item without amount"]) == ["a: 1100.0 is not in the text"]
+
+
+def test_date_inside_words_rule_5():
+    assert coerce("me", {"dob": "spouse_me.dob: 1991-06-11"})[0] == {"dob": "1991-06-11"}
+    assert coerce("me", {"dob": "1990-01-01 or 1991-06-11"})[0] == {}
+
+
+def test_labels_rule_20():
+    from assist.finance.taxes.extract import label_problems as L
+    it = "Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. Cash gifts to charity 2,000.00."
+    assert L("deductions", {"real_estate_tax": 38500.0, "mortgage_interest": 9000.0, "charity_cash": 2000.0}, it)[1] == []
+    out, problems = L("deductions", {"real_estate_tax": 9000.0, "mortgage_interest": 38500.0}, it)
+    assert out == {} and len(problems) == 2
+    est = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00."
+    assert L("payments", {"federal_estimated": 1500.0}, est)[0] == {}
+    assert L("payments", {"federal_estimated": 6000.0, "local_estimated_taxpayer": 500.0}, est)[1] == []
+    assert L("business", {"supplies": 600.0, "advertising": 2100.0}, "Expenses: supplies 2,100.00; advertising 600.00.")[0] == {}

@@ -184,6 +184,8 @@ def _extract(model, kind, text, feedback="", n=None, roles=None):
         obj = {}
     obj, p1 = X.coerce(kind, obj)
     obj, p2 = X.verify(kind, obj, text)
+    obj, p4 = X.label_problems(kind, obj, text)  # rule 20
+    p2 += p4
     if kind == "dependents" and n and len(obj.get("dependents", [])) < n:
         p2.append(f"dependents: the text has {n} more birth dates and {len(obj.get('dependents', []))} dependents were read")
     p3 = X.about_me_problems(kind, obj, text, roles) if roles else []
@@ -247,14 +249,18 @@ def run_v3(model, case):
                 kinds = []
             if not kinds:
                 unread.append(X.unreadable(line))
+        line_problems = []
         for k in dict.fromkeys(kinds):
             if k == "none":
                 continue
             obj, problems = _checked(model, k, line)
-            unread += [X.unreadable(f"{p}: {line}") for p in problems]
+            line_problems += problems
             if X.keep(k, obj):
                 got.append((k, obj))
             log.append({"line": line[:60], "kind": k, "by": "model", "problems": problems})
+        if X.fully_read([o for k, o in got if k != "about_me"], line):  # rule 19
+            line_problems = [p for p in line_problems if p not in X.inventions(line_problems)]
+        unread += [X.unreadable(f"{p}: {line}") for p in line_problems]
         if "none" not in kinds and X.line_coverage([o for k, o in got if k != "about_me"], line):
             unread.append(X.unreadable(f"no amount from the text was read: {line}"))
         pieces += got
