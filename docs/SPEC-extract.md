@@ -182,6 +182,15 @@ not. Rules 8 to 12 trade coverage for that.
     unread, or as many with fewer problems; both answers pass every check, so the choice never
     lets an unchecked value in.
 
+22. The shipped tools make the same checks. `tax_add_business`, `tax_set_deductions`,
+    `tax_set_payments` and `tax_add_529` require `text`: the words the amounts come from. Each
+    call runs rules 9 and 20 on its values against that text; any problem is an error and nothing
+    is recorded. `tax_compute` runs rule 10 over each text across every call that used it (a line
+    can feed a business and its estimated payments), and an amount never entered stops the return
+    (`could not read: amounts in the text were not read ...`). The savings skill's
+    `tax_add_529_calls` carry a sentence that states each contribution. Eval variants v0 and v1
+    keep the tools as they were before this rule (`_unchecked` in `evals/harness/run.py`).
+
 ## Cases
 
 | Input | Expected |
@@ -252,3 +261,7 @@ not. Rules 8 to 12 trade coverage for that.
 | unread_amounts business gross_receipts 2400 against `Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00.` | 3900, 400 |
 | unread_amounts gross_receipts 5000 against `Receipts 5,000.00 (plus 300.00 in tips).` | 300 |
 | unread_amounts gross_receipts 41800 against `41,800.00 (the two 1099-NECs plus 800.00 ...)` | none |
+| tax_set_deductions `{"mortgage_interest": 9000}` with no text | error |
+| tax_add_business gross_receipts 2400, supplies 400, advertising 3900 with text `Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00.` | error, nothing recorded |
+| tax_add_business gross_receipts 2400 only, same text, then tax_compute | needs_human |
+| tax_set_payments federal_estimated 1500 with text `... 1,500.00 each quarter (6,000.00 total)` | error |

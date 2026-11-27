@@ -157,11 +157,8 @@ def set_dict(kind: str, spec: dict):
 
 
 def set_payments(args: dict, session: dict) -> dict:
-    pa_keys = {"pa_ue_expenses_taxpayer": "ue_expenses_taxpayer", "pa_ue_expenses_spouse": "ue_expenses_spouse",
-               "pa_use_tax": "use_tax", "pa_other_eligibility_income": "other_eligibility_income",
-               "pa_hsa_taxpayer": "hsa_taxpayer", "pa_hsa_spouse": "hsa_spouse"}
-    pay = {k: v for k, v in args.items() if k not in pa_keys and v is not None}
-    pa = {pa_keys[k]: v for k, v in args.items() if k in pa_keys and v is not None}
+    pay = {k: v for k, v in args.items() if k not in _PA_KEYS and v is not None}
+    pa = {_PA_KEYS[k]: v for k, v in args.items() if k in _PA_KEYS and v is not None}
     r = set_dict("payments", F.PAYMENTS)(pay, session)
     if "error" in r:
         return r
@@ -172,6 +169,60 @@ def add_529(args: dict, session: dict) -> dict:
     item = {"owner": args.get("owner", "taxpayer"), "beneficiary": args["beneficiary"], "amount": args["amount"]}
     _facts(session).setdefault("pa", {}).setdefault("contributions_529", []).append(item)
     return _ok(session, f"529 contribution for {item['beneficiary']}")
+
+
+_PA_KEYS = {"pa_ue_expenses_taxpayer": "ue_expenses_taxpayer", "pa_ue_expenses_spouse": "ue_expenses_spouse",
+            "pa_use_tax": "use_tax", "pa_other_eligibility_income": "other_eligibility_income",
+            "pa_hsa_taxpayer": "hsa_taxpayer", "pa_hsa_spouse": "hsa_spouse"}
+
+
+def _pieces(tool: str, args: dict) -> list[tuple[str, dict]]:
+    vals = {k: v for k, v in args.items() if v is not None}
+    if tool == "deductions":
+        return [("deductions", vals)]
+    if tool == "business":
+        return [("business", vals)]
+    if tool == "529":
+        return [("pa", {"contributions_529": [vals]})]
+    return [("payments", {k: v for k, v in vals.items() if k not in _PA_KEYS}),
+            ("pa", {_PA_KEYS[k]: v for k, v in vals.items() if k in _PA_KEYS})]
+
+
+def _from_text(tool: str, handler):
+    """docs/SPEC-extract.md rule 22: amounts a model enters come with the text they come from, and
+    are checked against it as v3 checks them (rules 9 and 20). Coverage (rule 10) runs at tax_compute."""
+    def checked(args: dict, session: dict) -> dict:
+        a = dict(args)
+        source = " ".join(X.split_documents(str(a.pop("text", "") or "")))
+        if not source:
+            return {"error": "text is required: the person's words or the document text these amounts come from, exactly as given."}
+        problems, used = [], []
+        for kind, obj in _pieces(tool, a):
+            if not obj:
+                continue
+            kept, p1 = X.verify(kind, obj, source)
+            kept, p2 = X.label_problems(kind, kept, source)
+            problems += p1 + p2
+            used.append(kept)
+        if problems:
+            return {"error": "; ".join(problems) + ". Pass only amounts the text states, each under the field its label names."}
+        out = handler(a, session)
+        if "error" not in out:
+            session.setdefault("tax_texts", []).append({"text": source, "used": used})
+        return out
+    checked.unchecked = handler
+    return checked
+
+
+def text_coverage(session: dict) -> list[str]:
+    """Rule 22: every amount in each text given to the checked tools was entered somewhere."""
+    by: dict[str, list] = {}
+    for t in session.get("tax_texts", []):
+        by.setdefault(t["text"], []).extend(t["used"])
+    out = []
+    for source, objs in by.items():
+        out += [X.unreadable(f"{p}: {source}") for p in X.line_coverage(objs, source)]
+    return out
 
 
 def note_document(args: dict, session: dict) -> dict:
@@ -218,7 +269,11 @@ def read_document(args: dict, session: dict) -> dict:
 
 
 def do_compute(args: dict, session: dict) -> dict:
-    out = compute(copy.deepcopy(_facts(session)))
+    facts = copy.deepcopy(_facts(session))
+    missed = text_coverage(session)
+    if missed:
+        facts.setdefault("unsupported_documents", []).extend(missed)
+    out = compute(facts)
     session["tax_result"] = out
     if out["outcome"] == "invalid":
         return out
@@ -274,16 +329,18 @@ TOOLS = [
     Tool("tax_add_1099nec", "Add one Form 1099-NEC.", _params(F.F1099NEC), _add("f1099nec", F.F1099NEC), "assist-taxes", ["box1"]),
     Tool("tax_add_1099g", "Add one Form 1099-G (unemployment box 1, state refund box 2).", _params(F.F1099G), _add("f1099g", F.F1099G), "assist-taxes"),
     Tool("tax_add_1098t", "Add one Form 1098-T for a student.", _params(F.F1098T), _add("f1098t", F.F1098T), "assist-taxes", ["box1"]),
-    Tool("tax_add_business", "Add one self-employment business (Schedule C) with its income and costs.", _params(F.BUSINESS), _add("businesses", F.BUSINESS), "assist-taxes", ["gross_receipts"]),
-    Tool("tax_set_deductions", "Set itemized deductions and adjustments for the year.", _params(F.DEDUCTIONS), set_dict("deductions", F.DEDUCTIONS), "assist-taxes"),
+    Tool("tax_add_business", "Add one self-employment business (Schedule C) with its income and costs, and the text they come from.", {**_params(F.BUSINESS), "text": text("the person's words or document text these amounts come from, exactly as given")}, _from_text("business", _add("businesses", F.BUSINESS)), "assist-taxes", ["gross_receipts", "text"]),
+    Tool("tax_set_deductions", "Set itemized deductions and adjustments for the year, with the text they come from.", {**_params(F.DEDUCTIONS), "text": text("the person's words or document text these amounts come from, exactly as given")}, _from_text("deductions", set_dict("deductions", F.DEDUCTIONS)), "assist-taxes", ["text"]),
     Tool("tax_set_payments", "Set estimated payments and PA extras.", {
         **_params(F.PAYMENTS), "pa_ue_expenses_taxpayer": num("PA Schedule UE total"), "pa_ue_expenses_spouse": num("PA Schedule UE total, spouse"),
         "pa_use_tax": num("PA use tax owed"), "pa_other_eligibility_income": num("Schedule SP lines 3-10 nontaxable income"),
         "pa_hsa_taxpayer": num("HSA contributions"), "pa_hsa_spouse": num("HSA contributions, spouse"),
-    }, set_payments, "assist-taxes"),
+        "text": text("the person's words or document text these amounts come from, exactly as given"),
+    }, _from_text("payments", set_payments), "assist-taxes", ["text"]),
     Tool("tax_add_529", "Add a 529 college savings contribution (PA deduction).", {
         **_owner, "beneficiary": text("child's name"), "amount": num("dollars contributed in 2025"),
-    }, add_529, "assist-taxes", ["beneficiary", "amount"]),
+        "text": text("the person's words or document text these amounts come from, exactly as given"),
+    }, _from_text("529", add_529), "assist-taxes", ["beneficiary", "amount", "text"]),
     Tool("tax_note_document", "Record a tax document this skill does not cover (SSA-1099, 1099-R, 1099-B, 1099-K, 1095-A, K-1...).", {
         "document": text("form name, e.g. SSA-1099"),
     }, note_document, "assist-taxes", ["document"]),

@@ -12,7 +12,7 @@ return, and no tool here can.
 
 1. Never do tax arithmetic yourself. Every number on a return comes from `tax_compute`.
 2. Never copy box numbers. Pass each form's text to `tax_read_document` exactly as written;
-   code reads the boxes.
+   code reads the boxes. For amounts not on a form, pass the person's words as `text`.
 3. One tool call per document. Two W-2s are two `tax_read_document` calls.
 4. If a tool answers with `error`, fix that argument and call it again. Do not guess around it.
 5. A form this skill does not cover (SSA-1099, 1099-R, 1099-B, 1099-K, 1095-A, K-1) is recorded
@@ -29,6 +29,9 @@ return, and no tool here can.
    as its `note_rest` says. If it answers `not_read`, tell the person a preparer must enter
    those boxes.
    - Self-employment income and costs that are not on a form: `tax_add_business`.
+   - Every `tax_add_business`, `tax_set_deductions`, `tax_set_payments` and `tax_add_529` call
+     takes `text`: the person's words or the document text the amounts come from, exactly as
+     given. Enter every amount in that text. Code checks each amount and its label against it.
    - Only if `tax_read_document` answers `error` for a form, use the form's own tool
      (`tax_add_w2`, `tax_add_1099int` ...) and copy numbers exactly: no $ signs, no commas.
 4. Dependents: one `tax_add_dependent` call per person.

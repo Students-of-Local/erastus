@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import dataclasses
 import json
 import re
 import sys
@@ -38,7 +39,15 @@ OLLAMA = "http://127.0.0.1:11434/api/chat"
 THINK: bool | None = False  # thinking models spend the token budget thinking; off unless --think
 SKILL = (ROOT / "src/assist/finance/taxes/SKILL.md").read_text().split("---", 2)[2]
 SKILL_V1 = (ROOT / "evals/harness/prompts/skill-v1.md").read_text().split("---", 2)[2]  # frozen: v0 and v1 measure the kit before tax_read_document
-V1_TOOLS = [t for t in T.TOOLS if t.name != "tax_read_document"]
+def _unchecked(t):
+    """The tool as it was before SPEC-extract rule 22: no text argument, no checks."""
+    if not hasattr(t.handler, "unchecked"):
+        return t
+    return dataclasses.replace(t, parameters={k: v for k, v in t.parameters.items() if k != "text"},
+                               handler=t.handler.unchecked, required=[r for r in t.required if r != "text"])
+
+
+V1_TOOLS = [_unchecked(t) for t in T.TOOLS if t.name != "tax_read_document"]
 
 
 def chat(model: str, messages: list, tools=None, fmt=None, num_ctx=16384, timeout=900, num_predict=1200) -> dict:

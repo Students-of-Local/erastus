@@ -333,3 +333,37 @@ def test_every_amount_must_be_read_rule_10():
     assert unread_amounts([{"gross_receipts": 5000.0}], "Receipts 5,000.00 (plus 300.00 in tips).") == [300.0]
     bills = "Property tax bills: county 2,000.00, city 1,400.00 and school 3,000.00."
     assert unread_amounts([{"real_estate_tax": 6400.0}], bills) == []
+
+
+def test_checked_text_tools_rule_22():
+    from assist.finance.taxes.tools import TOOLS
+    by = {t.name: t for t in TOOLS}
+    s = {}
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27"}, s)
+    by["tax_read_document"].call({"text": "W-2 from Erie Coke Works: box 1 wages 45,620.00; box 2 federal income tax withheld 3,100.00; box 16 state wages 45,620.00; box 18 local wages 45,620.00; box 19 local income tax 752.73; box 20 locality name ERIE CITY."}, s)
+    biz = "Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00."
+    assert "error" in by["tax_set_deductions"].call({"mortgage_interest": 9000}, s)
+    assert "error" in by["tax_add_business"].call({"gross_receipts": 2400, "supplies": 400, "advertising": 3900, "text": biz}, s)
+    assert "error" in by["tax_add_business"].call({"gross_receipts": 2500, "text": biz}, s)
+    assert "businesses" not in s["tax_facts"]
+    assert by["tax_add_business"].call({"gross_receipts": 2400, "text": biz}, s)["ok"]
+    assert by["tax_compute"].call({}, s)["outcome"] == "needs_human"  # 3,900.00 and 400.00 never entered
+    s2 = {}
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27"}, s2)
+    assert by["tax_add_business"].call({"gross_receipts": 2400, "supplies": 3900, "advertising": 400, "text": biz}, s2)["ok"]
+    assert not any(u.startswith("could not read") for u in s2["tax_facts"].get("unsupported_documents", []))
+    est = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total)."
+    assert "error" in by["tax_set_payments"].call({"federal_estimated": 1500, "text": est}, s2)
+    assert by["tax_set_payments"].call({"federal_estimated": 6000, "text": est}, s2)["ok"]
+
+
+def test_before_variants_keep_the_unchecked_tools():
+    import importlib.util, sys as _s
+    spec = importlib.util.spec_from_file_location("evalrun22", Path(__file__).resolve().parent.parent / "evals/harness/run.py")
+    mod = importlib.util.module_from_spec(spec)
+    _s.modules["evalrun22"] = mod
+    spec.loader.exec_module(mod)
+    for t in mod.V1_TOOLS:
+        assert "text" not in t.required
+        if t.name in ("tax_set_deductions", "tax_add_business", "tax_set_payments", "tax_add_529"):
+            assert "text" not in t.parameters

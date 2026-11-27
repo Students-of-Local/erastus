@@ -208,5 +208,7 @@ def pa_529(contributions: list[dict], income: dict | None = None) -> dict:
             "pa_tax_saved_estimate": whole(D(total) * D(rate["value"])),
             "estimate_note": f"Estimate: deduction x {(D(rate['value']) * 100).normalize()}% PA rate ({rate['at']}).",
             "flags": flags, "cite": cite(a["pa_deduction"]),
-            "tax_add_529_calls": [{"owner": o, "beneficiary": b, "amount": float(amt)} for (o, b), amt in sums.items()],
+            "tax_add_529_calls": [{"owner": o, "beneficiary": b, "amount": float(amt),
+                                   "text": f"{'My spouse' if o == 'spouse' else 'I'} contributed {D(amt):,.2f} to {b}'s PA 529 account in 2025."}
+                                  for (o, b), amt in sums.items()],
             "next": "Call tax_add_529 once for each item in tax_add_529_calls (one per owner and child, amounts combined) so the PA-40 return carries them."}
