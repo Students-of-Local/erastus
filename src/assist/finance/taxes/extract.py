@@ -559,7 +559,7 @@ _SMALL = r"(\d{1,2})(?!\d|,\d|\.\d|\s*(?:months?|years?|days?|hours?|weeks?|%|pe
 def _labeled_small() -> re.Pattern:
     labels = "|".join(f"(?:{v})" for v in dict.fromkeys(_L.values()))
     return re.compile(rf"(?:{labels})[\w-]*\s*:?\s*(?:of\s+|was\s+|were\s+|is\s+|totaled\s+)?(?<![\w.,$]){_SMALL}"
-                      rf"|(?<![\w.,$]){_SMALL}\s+(?:on|for|of|in|toward)\s+(?:[\w'-]+\s+){{0,2}}(?:{labels})", re.I)
+                      rf"|(?<![\w.,$]){_SMALL}\s+(?:on|for|of|in|toward)\s+(?:[\w'-]+\s+){{0,5}}(?:{labels})", re.I)
 
 
 def small_amounts(line: str) -> list[float]:
@@ -618,6 +618,42 @@ def _amount_at(line: str, v) -> int | None:
         if float(m.group()) == x:
             return m.start()
     return None
+
+
+_BUSINESS_WORDS = re.compile(r"business|self-?employ|freelanc|side (?:job|gig|work|hustle)|\bgigs?\b|consult|contract(?:or|ing)|"
+                             r"schedule c|sole propriet|1099-?nec|gross receipts|revenue|my (?:shop|store|company|practice)|"
+                             r"customers?|clients?|\bsell|\bsold\b|\bsales\b", re.I)
+_SUMMABLE_FREE = ("deductions", "payments", "pa", "business")
+
+
+def _written(line: str) -> tuple[list[float], list[float]]:
+    """The amounts rule 10 counts in a line, and those a sum may use: not a per-period amount
+    (`1,500.00 each quarter`) and not one inside the parenthesis that explains a total."""
+    plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))
+    spots = _amount_spots(plain)
+    inner = [(m.start(2), m.end(2)) for m in _EXPLAINED.finditer(plain)]
+    summable = [v for a, b, v in spots if not _PER_PERIOD.search(plain[b:b + 20]) and not any(x <= a < y for x, y in inner)]
+    return [v for _, _, v in spots], summable
+
+
+def amount_use_problems(found: list[tuple[str, dict]], line: str) -> list[str]:
+    """Rule 38: across every kind read from one line, each written amount is used at most as often
+    as the line writes it, and every value is a written amount or a sum of summable ones (rule 9)."""
+    written, summable = _written(line)
+    left = collections.Counter(written)
+    sums = _sums(summable)
+    problems = []
+    for kind, obj in found:
+        if kind not in _SUMMABLE_FREE:
+            continue
+        for v in _number_list(obj):
+            if left[v] > 0:
+                left[v] -= 1
+            elif v in written:
+                problems.append(f"{kind}: {v:,.2f} is used more often than the text writes it")
+            elif v not in sums:
+                problems.append(f"{kind}: {v:,.2f} is not an amount the text writes, or a sum of them")
+    return problems
 
 
 def line_coverage(objs: list[dict], line: str) -> list[str]:
@@ -858,7 +894,7 @@ _L = {
     "legal_professional": r"legal|lawyer|attorney|accountant|accounting|professional", "office": r"office",
     "rent_vehicles": r"lease|rent", "rent_other": r"(?<!vehicle )(?<!equipment )rent", "repairs": r"repair|maintenance", "supplies": r"suppl",
     "taxes_licenses": r"license|permit", "travel": r"travel|airfare|hotel|lodging", "meals": r"meals?\b|food|dinner|lunch",
-    "utilities": r"utilit|phone|internet|electric", "wages": r"wages|payroll", "other": r"other|software|subscription|dues",
+    "utilities": r"utilit|phone|internet|electric", "wages": r"wages|payroll", "other": r"\bother\b|software|subscription|dues",
     "hsa_taxpayer": r"\bhsa\b|health savings", "hsa_spouse": r"\bhsa\b|health savings", "able_taxpayer": r"\bable\b",
     "able_spouse": r"\bable\b", "ue_expenses_taxpayer": r"unreimbursed", "ue_expenses_spouse": r"unreimbursed",
     "use_tax": r"use tax", "out_of_state_muni_interest": r"municipal|\bmuni\b",
@@ -940,6 +976,8 @@ def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
             out[dest] = v
         return out
     if kind == "business":
+        if obj and not _BUSINESS_WORDS.search(line):  # rule 38: a business needs business words
+            return {}, ["business: the text names no business"]
         return check(obj, "business"), problems
     return check(obj, kind), problems
 

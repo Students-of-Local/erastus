@@ -257,7 +257,8 @@ not. Rules 8 to 12 trade coverage for that.
 31. A label right after an amount, joined by on, for, in or toward (`337 on advertising`), names
     that amount's field ahead of a label earlier in the sentence.
 32. Small amounts count. Rule 10 also counts a plain one or two digit number that sits next to a
-    money label (`advertising 70`, `70 of classroom supplies`). Ages and counts (`ages 10 and 8`,
+    money label (`advertising 70`, `70 of classroom supplies`, up to five words between:
+    `78 of my own money on classroom supplies`). Ages and counts (`ages 10 and 8`,
     `12 months`) are not amounts. Sums for rules 9 and 10 count repeated amounts (four quarterly
     `246` add up to `984`) and plain three digit amounts. A comma after a plain amount ends it
     (`Church 500, church 300.` has two amounts). A form number (1040, 1098, 1099, 529 and the
@@ -320,6 +321,19 @@ not. Rules 8 to 12 trade coverage for that.
     `code_reading`; an error from `tax_set_deductions`, `tax_set_payments`, `tax_set_pa` or
     `tax_add_business` ends with the code's reading when there is one, so the model can call again
     with it, and that call is checked like any other.
+
+38. One line, each amount once. Across every kind read from one free-text line (deductions,
+    payments, pa, business), each written amount is used at most as many times as the line writes
+    it, and every value is a written amount or a sum of two to four of them (rule 9). A sum never
+    uses a per-period amount (`1,500.00 each quarter`) or an amount inside the parenthesis that
+    explains a total (`41,800.00 (the two 1099-NECs plus 800.00 ...)`). A business reading also
+    needs a business word in the line (business, self-employed, freelance, side job, gig,
+    consulting, contractor, Schedule C, 1099-NEC, gross receipts, revenue, customers, clients,
+    sell, sold, sales), and the label `other` must be the whole word (`mother` is not one). The
+    shipped tools run the same check at `tax_compute`. `evals/harness/misfile_all.py` found the
+    holes: every misfile on the hand cases, one at a time, gave 7 silent wrongs in 3,975 runs (a
+    mortgage filed also as a business interest, `12 months` filed as a business expense, 6,000
+    plus 1,500 each quarter filed as 7,500); after this rule, 0.
 
 ## Cases
 
@@ -444,3 +458,9 @@ not. Rules 8 to 12 trade coverage for that.
 | run_v3 where the model kept charity_cash 400 and the code reads charity_cash 500 | stop |
 | unread_amounts nothing against `Side business: revenue 1,684.00; supplies 529; ads $342.00.` | [1684, 529, 342] |
 | unread_amounts nothing against `I got two 1099 forms.` | none |
+| amount_use deductions mortgage_interest 9000 and business interest_mortgage 9000 against `1098 mortgage interest 9,000.00.` | problem (9,000 used twice) |
+| amount_use payments federal_estimated 7500 against `... 1,500.00 each quarter (6,000.00 total) ...` | problem |
+| amount_use business gross_receipts 42600 against `41,800.00 (the two 1099-NECs plus 800.00 ...)` | problem |
+| amount_use deductions charity_cash 984 against four `246` gifts | no problem |
+| label business interest_mortgage 9000 against `1098 mortgage interest 9,000.00.` | dropped: the text names no business |
+| unread_amounts nothing against `I teach and spent 78 of my own money on classroom supplies in 2025.` | [78] |

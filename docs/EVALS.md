@@ -118,6 +118,12 @@ wrong: on seeds 0 to 2,999, swapper 2,658 to 3,000, dropper 2,095 to 2,372, misf
 2,447, fuzzer 922 to 952. Its first run found one silent wrong (`supplies 529` read as the form
 number 529, so no check saw the amount); rule 32 now counts it, and the rerun had none.
 
+Random misfiles can miss a rare one, so `evals/harness/misfile_all.py` tries every misfile on the
+36 hand cases: each free-text line, each kind, each field, each written amount and each sum of
+two, one at a time on top of the perfect reader. Its first run gave 7 silent wrongs in 3,975 runs;
+SPEC-extract rule 38 (each amount used once per line, a business needs business words) closed
+them, and the rerun gave 0. Turning rule 38's amount check off brings back 3.
+
 What this shows and what it does not: it shows the code never lets a wrong reading through for
 these wordings and these kinds of misreading. It does not show a real model reads well; that is
 the pass rate in the results below, measured on real models. A wording the generator does not

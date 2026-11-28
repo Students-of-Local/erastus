@@ -246,7 +246,7 @@ def run_v3(model, case):
                 obj, problems = _checked(model, note_kind, r["rest"])
                 if X.fully_read([obj], r["rest"]):  # rule 19
                     problems = [p for p in problems if p not in X.inventions(problems)]
-                problems += X.line_coverage([obj], r["rest"])  # rule 10 on the text beside the boxes
+                problems += X.line_coverage([obj], r["rest"]) + X.amount_use_problems([(note_kind, obj)], r["rest"])  # rules 10, 38
                 unread += [X.unreadable(f"{p}: {r['rest']}") for p in problems]
                 facts = {**obj, **facts} if kind == "f1098t" else facts
                 if kind == "deductions" and obj:
@@ -294,6 +294,7 @@ def run_v3(model, case):
             objs = [o for _, o in found]
             if X.fully_read(objs, line):  # rule 19
                 problems = [p for p in problems if p not in X.inventions(problems)]
+            problems += X.amount_use_problems(found, line)  # rule 38
             return found, problems + X.line_coverage(objs, line), notes  # rule 10, even for "none"
 
         free, line_problems, notes = read_kinds()

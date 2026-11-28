@@ -343,3 +343,14 @@ def test_code_reads_the_lines_the_small_model_missed_rule_37(cid, monkeypatch):
     lines, info = run_with(amount_blind, case, monkeypatch)
     assert judged(case, lines, info)["pass"], (info["outcome"], H.score(lines, case)["wrong"], info["facts"].get("unsupported_documents"))
     assert any(p["by"] == "code" and p["kind"] in ("deductions", "business") for p in info["pieces"])
+
+
+@pytest.mark.parametrize("cid", ["itemized-single-salt-cap", "single-w2-mid-educator",
+                                 "untocaesar-hoh-blind-two-dependents", "pa-529-deduction"])
+def test_every_misfile_never_silently_wrong_rule_38(cid, monkeypatch):
+    sys.path.insert(0, str(ROOT / "evals/harness"))
+    import misfile_all as M
+    case = json.loads((ROOT / f"evals/tax/cases/{cid}.json").read_text())
+    monkeypatch.setattr(H, "chat", H.chat)  # misfile_all sets H.chat; put it back after
+    bad = [(k, f, a, w) for _, k, f, a, silent, w in M.misfiles(case) if silent]
+    assert bad == []

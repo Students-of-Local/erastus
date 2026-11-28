@@ -240,7 +240,7 @@ def text_coverage(session: dict) -> list[str]:
         by.setdefault(t["text"], []).extend(t["used"])
     out = []
     for source, objs in by.items():
-        out += [X.unreadable(f"{p}: {source}") for p in X.line_coverage(objs, source)]
+        out += [X.unreadable(f"{p}: {source}") for p in X.line_coverage(objs, source) + X.amount_use_problems([("deductions", o) for o in objs], source)]
     return out
 
 

@@ -451,7 +451,7 @@ def test_counts_must_be_stated_rule_30():
 
 def test_label_after_amount_rule_31():
     from assist.finance.taxes.extract import label_problems
-    obj, problems = label_problems("business", {"supplies": 1920, "advertising": 337}, "I spent $1,920.00 on supplies and 337 on advertising.")
+    obj, problems = label_problems("business", {"supplies": 1920, "advertising": 337}, "For my side business I spent $1,920.00 on supplies and 337 on advertising.")
     assert problems == [] and obj == {"supplies": 1920, "advertising": 337}
 
 
@@ -601,3 +601,27 @@ def test_shipped_errors_offer_the_code_reading_rule_37():
     out = tool.handler({"charity_cash": 340, "text": "I spent $340 of my own money on classroom supplies in 2025 and have the receipts."}, session)
     assert out["error"].endswith("By its labels the text reads as tax_set_deductions educator_expenses_taxpayer=340.")
     assert "deductions" not in (session.get("facts") or {})
+
+
+def test_amount_use_and_business_words_rule_38():
+    from assist.finance.taxes.extract import amount_use_problems, label_problems
+    line = "1098 mortgage interest 9,000.00."
+    assert amount_use_problems([("deductions", {"mortgage_interest": 9000})], line) == []
+    assert amount_use_problems([("deductions", {"mortgage_interest": 9000}), ("business", {"interest_mortgage": 9000})], line)
+    assert amount_use_problems([("deductions", {"mortgage_interest": 1098})], line)
+    assert label_problems("business", {"interest_mortgage": 9000}, line) == ({}, ["business: the text names no business"])
+    q = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00."
+    assert amount_use_problems([("payments", {"federal_estimated": 6000, "local_estimated_taxpayer": 500})], q) == []
+    assert amount_use_problems([("payments", {"federal_estimated": 7500})], q)  # a per-period amount is never a summand
+    g = "Total gross receipts 41,800.00 (the two 1099-NECs plus 800.00 from small clients paid in cash)."
+    assert amount_use_problems([("business", {"gross_receipts": 42600})], g)  # nor is an explanation of a total
+    assert amount_use_problems([("deductions", {"charity_cash": 984})], "246 to church, 246 to church, 246 to church and 246 to church.") == []
+    m = "Dependent Dora, my mother, born May 5, 1960, lived with me 12 months, has an SSN."
+    assert amount_use_problems([("business", {"other": 12})], m)
+
+
+def test_small_amount_five_words_from_its_label_rule_32():
+    from assist.finance.taxes.extract import amount_use_problems, unread_amounts
+    line = "I teach and spent 78 of my own money on classroom supplies in 2025."
+    assert unread_amounts([], line) == [78]
+    assert amount_use_problems([("deductions", {"educator_expenses_taxpayer": 78})], line) == []
