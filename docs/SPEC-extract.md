@@ -220,6 +220,25 @@ not. Rules 8 to 12 trade coverage for that.
     classifier, and the inventions that came back stopped returns that were otherwise right. A
     number string with a short unit after it ("12 months") is read as that number.
 
+26. Plain amounts. Rule 10 also counts a plain whole number of three or more digits outside dates
+    and bare years ("I gave 500 to our church"), except form and plan numbers (1040, 1098, 1099,
+    529, 709, 8812, 8863, 8867) and counts of months, years, days, hours or percent. Rule 19 now
+    applies to a line with no amounts at all: there is nothing to miss, so an invented value is
+    dropped. Its words guard is narrowed to amounts in words (hundred, thousand, million,
+    dollars, bucks): "our two children" is not one. On both runs `pub596-ex2-grey` stopped over
+    an invented student loan entry on its about-me line ("ages 10 and 8").
+
+27. For deductions and payments, an amount filed under the wrong field moves to the field its
+    label names when that label names exactly one field of the kind; two different amounts
+    landing on one field is a problem. A label naming two fields (local estimated tax: mine or
+    my spouse's) or none still drops the amount with a problem, and business amounts never
+    move: a business line misread as another kind must not grow a business. Non-cash charity
+    needs non-cash words (non-cash, clothing, goods, furniture, household items). On the 8B run,
+    `itemized-mfj-salt` filed the property tax under mortgage interest and the church gift under
+    property tax.
+    The shipped tools (rule 22) never rewrite a call: a move there is an error that names the
+    right field.
+
 ## Cases
 
 | Input | Expected |
@@ -283,7 +302,7 @@ not. Rules 8 to 12 trade coverage for that.
 | fully_read the same against `I spent $340 on supplies and two hundred on books.` | false (an amount in words) |
 | fully_read business 41,800 and expenses against `gross receipts 41,800.00 (the two 1099-NECs plus 800.00 cash)` with 800 unused | false |
 | coerce me dob `"spouse_me.dob: 1991-06-11"` | `1991-06-11` |
-| label deductions real_estate_tax 9000, mortgage_interest 38500 against `Property tax ...: 38,500.00. 1098 mortgage interest 9,000.00.` | both dropped, problems |
+| label deductions real_estate_tax 9000, mortgage_interest 38500 against `Property tax ...: 38,500.00. 1098 mortgage interest 9,000.00.` | moved: mortgage_interest 9000, real_estate_tax 38500 (rule 27) |
 | label payments federal_estimated 1500 against `federal estimated tax of 1,500.00 each quarter (6,000.00 total)` | dropped (per period) |
 | label payments federal_estimated 6000, local 500 against the same line `... and local estimated tax of 500.00` | kept |
 | label business supplies 600, advertising 2100 against `supplies 2,100.00; advertising 600.00` | both dropped |
@@ -305,3 +324,10 @@ not. Rules 8 to 12 trade coverage for that.
 | verify payments local_estimated_taxpayer 2025 against `I spent $340 on classroom supplies in 2025.` | dropped, problem |
 | verify payments federal_estimated 2025 against `I paid $2025 in federal estimated tax.` | kept |
 | coerce dependents months_lived `"12 months"` | 12 |
+| unread_amounts nothing against `I gave 500 to our church.` | 500 |
+| unread_amounts nothing against `1098 mortgage interest statement, two 1099-NECs, PA 529 plan; I worked 400 hours.` | none |
+| fully_read nothing against `Our two children, ages 10 and 8, lived with us.` | true |
+| fully_read nothing against `I gave five hundred to church.` | false |
+| label payments federal_estimated 500 against `I paid local estimated tax of 500.00.` | dropped, problem (local names two fields) |
+| label deductions mortgage_interest 6400, real_estate_tax 3100 against `... property tax bills ... total 6,400.00. We gave 3,100.00 ... to our church.` | real_estate_tax 6400, charity_cash 3100 |
+| tax_set_deductions mortgage_interest 6400, real_estate_tax 3100 with the church line as text | error: 6400 belongs under real_estate_tax; nothing recorded |

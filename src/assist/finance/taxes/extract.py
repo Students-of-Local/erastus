@@ -250,6 +250,8 @@ _ANY_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a
 _PER_PERIOD = re.compile(r"^\W{0,3}(?:each|per|every|a (?:month|week|quarter)|monthly|weekly|quarterly|biweekly)\b", re.I)
 _EXPLAINED = re.compile(r"(\$?\d[\d,]*(?:\.\d{2})?)\s*\(((?:the|including|includes|of which)\b[^)]*)\)", re.I)
 _BARE_YEAR = re.compile(r"(?<![\d$,.])(?:19|20)\d\d(?![\d,]|\.\d)")
+_PLAIN_AMOUNT = re.compile(r"(?<![\w$.,-])\d{3,}(?![\w,-]|\.\d)(?!\s*(?:months?|years?|days?|hours?|%|percent)\b)", re.I)
+_FORM_NUMBERS = {"1040", "1098", "1099", "8812", "8863", "8867", "709", "529"}
 _NO_SSN = re.compile(r"\bno ssn|without an? ssn|\bitin\b|(?:does not|doesn't|don't|do not) have an? ssn")
 _STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status)\b", re.I)
 _PLACE = re.compile(r"\b(?:live|lives|living|work|works|working)(?: and work| and live)?(?: from home)? in (?:the )?([A-Z][\w .'-]*?)(?=[,.;]|\s+(?:and|all|for|since|but)\b|$)")
@@ -472,9 +474,10 @@ def unread_amounts(objs: list[dict], line: str) -> list[float]:
     """Rule 10: the money-shaped amounts in a free-text line that no checked value accounts for. An
     amount is accounted for when a value equals it, when it is a per-period amount ("1,500.00 each
     quarter"), or when it is one of two to four amounts whose sum a value equals."""
-    plain = _ANY_DATE.sub(" ", line)
+    plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))
     used = set().union(*(_numbers(o) for o in objs)) if objs else set()
-    toks = list(_MONEY_SHAPED_TOKEN.finditer(plain))
+    toks = sorted(list(_MONEY_SHAPED_TOKEN.finditer(plain)) + [m for m in _PLAIN_AMOUNT.finditer(plain)
+                  if m.group() not in _FORM_NUMBERS and not _MONEY_SHAPED_TOKEN.match(plain, m.start())], key=lambda m: m.start())
     shaped = [round(float(m.group().replace("$", "").replace(",", "")), 2) for m in toks]
     per = {a for a, m in zip(shaped, toks) if _PER_PERIOD.search(plain[m.end():m.end() + 20])}
     left = [a for a in shaped if a not in used and a not in per]
@@ -497,7 +500,7 @@ def line_coverage(objs: list[dict], line: str) -> list[str]:
     return [f"amounts in the text were not read: {', '.join(f'{a:,.2f}' for a in left)}"] if left else []
 
 
-_NUMBER_WORDS = re.compile(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen)\b", re.I)
+_NUMBER_WORDS = re.compile(r"\b(?:hundred|thousand|million|dollars?|bucks)\b", re.I)  # an amount in words; "two children" is not one
 _INVENTED = re.compile(r" is not in the text$| is not a number$")
 
 
@@ -506,7 +509,7 @@ def fully_read(objs: list[dict], line: str) -> bool:
     amount is written in words. Then a value that failed its check was an invention, not a miss."""
     if _NUMBER_WORDS.search(line):
         return False
-    return bool(_MONEY_SHAPED.search(_ANY_DATE.sub(" ", line))) and not unread_amounts(objs, line)
+    return not unread_amounts(objs, line)  # rule 26: a line with no amounts has nothing to miss
 
 
 def inventions(problems: list[str]) -> list[str]:
@@ -676,7 +679,7 @@ def has_amounts(line: str) -> bool:
 _L = {
     "mortgage_interest": r"mortgage", "real_estate_tax": r"property tax|real estate|school tax|county tax|city tax|township tax",
     "personal_property_tax": r"personal property|car tax|vehicle tax", "medical": r"medical|doctor|dental|hospital|prescription",
-    "charity_cash": r"charit|donat|church|tithe|gifts? to", "charity_noncash": r"charit|donat|church",
+    "charity_cash": r"charit|donat|church|tithe|gifts? to", "charity_noncash": r"non-?cash|clothing|goods|furniture|household items",
     "student_loan_interest": r"student loan", "educator_expenses_taxpayer": r"classroom|teacher|educator",
     "educator_expenses_spouse": r"classroom|teacher|educator", "state_local_tax_paid_other": r"sales tax|state (?:and|or) local|state income tax",
     "federal_estimated": r"federal|\birs\b|1040-?es", "federal_prior_overpayment": r"overpayment|applied from",
@@ -727,21 +730,34 @@ def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
              for m in _MONEY.finditer(line) if not any(a <= m.start() < b for a, b in dates)]
 
     def check(o: dict, path: str) -> dict:
-        out = {}
+        out: dict = {}
+        placed: dict = {}
         for k, v in o.items():
             if k not in LABELS or isinstance(v, bool) or not isinstance(v, (int, float)):
                 out[k] = v
                 continue
             at = [(a, b) for a, b, x in spots if round(x, 2) == round(float(v), 2)]
             if not at:
-                out[k] = v  # a sum of amounts (rule 9) has no single place to label
-                continue
-            if all(_PER_PERIOD.search(line[b:b + 20]) for a, b in at):
+                dest = k  # a sum of amounts (rule 9) has no single place to label
+            elif all(_PER_PERIOD.search(line[b:b + 20]) for a, b in at):
                 problems.append(f"{path}.{k}: {v:g} is an amount per period in the text, not a yearly total")
-            elif not any(LABELS[k].search(_label_at(line, a, b, _KIND_LABELS[kind])) for a, b in at):
-                problems.append(f"{path}.{k}: {v:g} is labeled {_label_at(line, *at[0], _KIND_LABELS[kind])!r} in the text, not {k}")
+                continue
+            elif any(LABELS[k].search(_label_at(line, a, b, _KIND_LABELS[kind])) for a, b in at):
+                dest = k
             else:
-                out[k] = v
+                label = _label_at(line, *at[0], _KIND_LABELS[kind])
+                to = [f for f in SPECS[kind] if f in LABELS and label and LABELS[f].search(label)]
+                if kind in ("deductions", "payments") and len(to) == 1:
+                    dest = to[0]  # rule 27: the one field its label names
+                else:
+                    problems.append(f"{path}.{k}: {v:g} is labeled {label!r} in the text, not {k}")
+                    continue
+            if dest in placed and placed[dest] != v:
+                problems.append(f"{path}.{dest}: two amounts ({placed[dest]:g} and {v:g}) for one field")
+                out.pop(dest, None)
+                continue
+            placed[dest] = v
+            out[dest] = v
         return out
     if kind == "business":
         return check(obj, "business"), problems

@@ -200,9 +200,11 @@ def _from_text(tool: str, handler):
         for kind, obj in _pieces(tool, a):
             if not obj:
                 continue
-            kept, p1 = X.verify(kind, obj, source)
-            kept, p2 = X.label_problems(kind, kept, source)
-            problems += p1 + p2
+            seen, p1 = X.verify(kind, obj, source)
+            kept, p2 = X.label_problems(kind, seen, source)
+            p3 = [f"{v:g} belongs under {k}, not {next((j for j, w in seen.items() if w == v), '?')}"
+                  for k, v in kept.items() if seen.get(k) != v]  # rule 27 moves are errors here: the call is recorded as given
+            problems += p1 + p2 + p3
             used.append(kept)
         if problems:
             return {"error": "; ".join(problems) + ". Pass only amounts the text states, each under the field its label names."}

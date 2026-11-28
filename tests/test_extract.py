@@ -300,7 +300,7 @@ def test_fully_read_rule_19():
     used = [{"educator_expenses_taxpayer": 340.0}]
     assert fully_read(used, "I spent $340 of my own money on classroom supplies in 2025 and have the receipts.")
     assert not fully_read(used, "I spent $340 on supplies and two hundred on books.")
-    assert not fully_read([{"gross_receipts": 41800.0}], "total gross receipts 41,800.00 (the two 1099-NECs plus 800.00 cash)")
+    assert not fully_read([{"gross_receipts": 41800.0}], "total gross receipts 41,800.00 (plus 800.00 in tips)")
     assert inventions(["a: 1100.0 is not in the text", "pa.contributions_529: an item without amount"]) == ["a: 1100.0 is not in the text"]
 
 
@@ -313,8 +313,10 @@ def test_labels_rule_20():
     from assist.finance.taxes.extract import label_problems as L
     it = "Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. Cash gifts to charity 2,000.00."
     assert L("deductions", {"real_estate_tax": 38500.0, "mortgage_interest": 9000.0, "charity_cash": 2000.0}, it)[1] == []
-    out, problems = L("deductions", {"real_estate_tax": 9000.0, "mortgage_interest": 38500.0}, it)
-    assert out == {} and len(problems) == 2
+    assert L("deductions", {"real_estate_tax": 9000.0, "mortgage_interest": 38500.0}, it) == ({"mortgage_interest": 9000.0, "real_estate_tax": 38500.0}, [])
+    church = "Our 2025 property tax bills (county, city and school) total 6,400.00. We gave 3,100.00 by check to our church."
+    assert L("deductions", {"mortgage_interest": 6400.0, "real_estate_tax": 3100.0}, church) == ({"real_estate_tax": 6400.0, "charity_cash": 3100.0}, [])
+    assert L("payments", {"federal_estimated": 500.0}, "I paid local estimated tax of 500.00.")[0] == {}  # two local fields: no move
     est = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00."
     assert L("payments", {"federal_estimated": 1500.0}, est)[0] == {}
     assert L("payments", {"federal_estimated": 6000.0, "local_estimated_taxpayer": 500.0}, est)[1] == []
@@ -396,3 +398,24 @@ def test_bare_years_are_not_amounts_rule_25():
     assert verify("payments", {"local_estimated_taxpayer": 2025.0}, "I spent $340 on classroom supplies in 2025.")[0] == {}
     assert verify("payments", {"federal_estimated": 2025.0}, "I paid $2025 in federal estimated tax.")[0] == {"federal_estimated": 2025.0}
     assert coerce("dependents", {"dependents": [{"name": "Cal", "months_lived": "12 months"}]})[0] == {"dependents": [{"name": "Cal", "months_lived": 12}]}
+
+
+def test_plain_amounts_count_rule_26():
+    from assist.finance.taxes.extract import fully_read, unread_amounts
+    assert unread_amounts([], "I gave 500 to our church.") == [500.0]
+    assert unread_amounts([], "Our two children, ages 10 and 8, lived with us.") == []
+    assert unread_amounts([], "1098 mortgage interest statement, two 1099-NECs, PA 529 plan; I worked 400 hours.") == []
+    assert fully_read([], "Our two children, ages 10 and 8, lived with us.")
+    assert not fully_read([], "I gave five hundred to church.")
+
+
+def test_checked_tools_report_a_moved_amount_rule_27():
+    from assist.finance.taxes.tools import TOOLS
+    by = {t.name: t for t in TOOLS}
+    s = {}
+    by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1980-06-30", "spouse_dob": "1982-02-14"}, s)
+    line = "Our 2025 property tax bills (county, city and school) total 6,400.00. We gave 3,100.00 by check to our church."
+    r = by["tax_set_deductions"].call({"mortgage_interest": 6400, "real_estate_tax": 3100, "text": line}, s)
+    assert "error" in r and "belongs under real_estate_tax" in r["error"]
+    assert "deductions" not in s["tax_facts"]
+    assert by["tax_set_deductions"].call({"real_estate_tax": 6400, "charity_cash": 3100, "text": line}, s)["ok"]
