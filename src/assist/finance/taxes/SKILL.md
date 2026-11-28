@@ -33,7 +33,8 @@ return, and no tool here can.
    - Self-employment income and costs that are not on a form: `tax_add_business`.
    - Every `tax_add_business`, `tax_set_deductions`, `tax_set_payments` and `tax_add_529` call
      takes `text`: the person's words or the document text the amounts come from, exactly as
-     given. Enter every amount in that text. Code checks each amount and its label against it.
+     given. Enter every amount in that text. Code checks each amount and its label against it,
+     and checks that the text is in what the person wrote: never write your own summary.
    - Read each form once. If `tax_read_document` answers `error` for a form, call
      `tax_note_document` with the form's name; a person must enter that form. Never type a
      form's numbers yourself.

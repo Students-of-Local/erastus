@@ -24,6 +24,7 @@ from assist.core.registry import all_tools
 ours = {t.name for t in all_tools()}
 loaded = ours & set(registry.get_all_tool_names())
 assert loaded == ours, sorted(ours - loaded)
+P.invoke_hook("pre_llm_call", session_id="smoke", task_id="smoke", user_message="Single, born 1990-01-01. W-2 from Acme: box 1 wages 25,000.00; box 2 federal income tax withheld 1,000.00.")
 registry.dispatch("tax_start", {"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": "Single, born 1990-01-01."}, task_id="smoke")
 registry.dispatch("tax_read_document", {"text": "W-2 from Acme: box 1 wages 25,000.00; box 2 federal income tax withheld 1,000.00."}, task_id="smoke")
 out = json.loads(registry.dispatch("tax_compute", {}, task_id="smoke"))

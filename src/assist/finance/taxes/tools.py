@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import collections
 import copy
+import dataclasses
+import re
 
 from assist.core.registry import Tool, boolean, integer, num, text
 
@@ -461,5 +463,42 @@ ALL_TOOLS = [
 # SPEC-extract rule 39: forms come only through tax_read_document. The tools that take form boxes
 # typed by the model stay in ALL_TOOLS for the frozen v0 and v1 evals, and are not shipped.
 MANUAL_FORM_TOOLS = ("tax_add_w2", "tax_add_1099int", "tax_add_1099div", "tax_add_1099nec", "tax_add_1099g", "tax_add_1098t")
-TOOLS = [t for t in ALL_TOOLS if t.name not in MANUAL_FORM_TOOLS]
+
+
+def _fold(s: str) -> str:
+    s = s.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def words_problem(value: str, session: dict) -> str | None:
+    """SPEC-extract rule 40: a text argument must be in what the person wrote."""
+    words = session.get("person_words")
+    if not words:
+        return ("The person's words were not captured for this conversation, so no text can be checked. "
+                "A person must prepare this return.") if session.get("words_required") else None
+    if _fold(value) in _fold("\n".join(words)):
+        return None
+    return (f"This text is not in what the person wrote: {value[:80]!r}. Copy their words exactly, "
+            "or leave the amount out if they did not say it.")
+
+
+def _own_words(t: Tool) -> Tool:
+    keys = [k for k in ("text", "answers") if k in t.parameters]
+    if not keys:
+        return t
+
+    def handler(args: dict, session: dict, _h=t.handler) -> dict:
+        for k in keys:
+            v = args.get(k)
+            if isinstance(v, str) and v.strip():
+                problem = words_problem(v, session)
+                if problem:
+                    return {"error": problem}
+        return _h(args, session)
+    if hasattr(t.handler, "unchecked"):
+        handler.unchecked = t.handler.unchecked
+    return dataclasses.replace(t, handler=handler)
+
+
+TOOLS = [_own_words(t) for t in ALL_TOOLS if t.name not in MANUAL_FORM_TOOLS]
 SCHEMAS = [t.schema()["function"] for t in TOOLS]

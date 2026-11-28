@@ -136,6 +136,8 @@ def run_tools(model, case, guided: bool, max_turns=40, shipped: bool = False):
     system = (SKILL if shipped else SKILL_V1) if guided else "You prepare tax returns with the given tools. Enter each document, then call tax_compute."
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": USER.format(docs=case["documents"]) +
             "\n\nPrepare my returns now. All my answers are above; do not ask me questions."}]
+    if shipped:  # as the Hermes plugin does (SPEC-extract rule 40): the tools check text against the person's message
+        session.update(person_words=[msgs[1]["content"]], words_required=True)
     calls, errors = [], 0
     for turn in range(max_turns):
         out = chat(model, msgs, tools=tools)

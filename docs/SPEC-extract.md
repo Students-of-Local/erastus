@@ -349,6 +349,17 @@ not. Rules 8 to 12 trade coverage for that.
     it is accepted, so a read refused for bad answers can be retried. Found on the 1.7B
     v4 run of `pa-sp-partial`: the model typed `tax_add_w2 {"box1": 21020}` twice and the return
     was prepared with doubled, incomplete wages (a silent wrong).
+40. The text is the person's. Every `text` and `answers` argument a shipped tool takes must
+    appear in what the person wrote, after folding case, curly quotes and runs of whitespace;
+    otherwise the tool answers an error and saves nothing. The Hermes plugin keeps each user
+    message from the `pre_llm_call` hook in that conversation's session (under its
+    `session_id` and its `task_id`, the keys tool calls carry). Inside Hermes the check fails
+    closed: a session with no captured words refuses every such argument, so a hook that stops
+    firing stops returns instead of letting text through unchecked. Outside Hermes (the CLI,
+    tests) a session with no captured words is not checked, because the person types the
+    arguments. Found on the 1.7B v4 run of `refused-ssa1099`: the model made up a business and
+    passed its own text, `Erie Golf Club self-employment: gross receipts 12,000 from W-2 box1
+    wages.`, which rules 22 to 38 checked against itself and accepted.
 
 ## Cases
 
@@ -482,3 +493,6 @@ not. Rules 8 to 12 trade coverage for that.
 | shipped `TOOLS` | no `tax_add_w2`, `tax_add_1099int`, `tax_add_1099div`, `tax_add_1099nec`, `tax_add_1099g` or `tax_add_1098t` (rule 39) |
 | `tax_read_document` twice with one W-2's text | one W-2 in the facts; the second call says it was already read (rule 39) |
 | `tax_read_document` with text that has no form title, then `tax_note_document` for it | `tax_compute` outcome `needs_human` (rule 39) |
+| `tax_add_business` text `Erie Golf Club self-employment: gross receipts 12,000` when the person wrote only a W-2 from Erie Golf Club | error: the text is not in what the person wrote; nothing saved (rule 40) |
+| the same call with text copied from the person's message, spaces and case changed | accepted (rule 40) |
+| Hermes session with no `pre_llm_call` words, `tax_start` with text | error (rule 40, fails closed) |

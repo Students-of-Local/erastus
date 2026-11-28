@@ -25,10 +25,32 @@ def _session(kw: dict) -> dict:
     return _SESSIONS.setdefault(key, {})
 
 
+def _hermes_session(key: str) -> dict:
+    if key not in _SESSIONS and len(_SESSIONS) >= _MAX_SESSIONS:
+        _SESSIONS.pop(next(iter(_SESSIONS)))
+    s = _SESSIONS.setdefault(key, {})
+    s["words_required"] = True  # SPEC-extract rule 40: inside Hermes, text is checked against captured words
+    return s
+
+
 def _handler(tool: registry.Tool):
     def handle(args: dict, **kw) -> str:
-        return registry.dumps(tool.call(args if isinstance(args, dict) else {}, _session(kw)))
+        s = _session(kw)
+        s["words_required"] = True
+        return registry.dumps(tool.call(args if isinstance(args, dict) else {}, s))
     return handle
+
+
+def keep_person_words(**kw) -> None:
+    """pre_llm_call hook (SPEC-extract rule 40): keep what the person wrote, under every key a tool call carries."""
+    msg = kw.get("user_message")
+    if not isinstance(msg, str) or not msg.strip():
+        return None
+    for key in {str(k) for k in (kw.get("session_id"), kw.get("task_id")) if k}:
+        words = _hermes_session(key).setdefault("person_words", [])
+        if not words or words[-1] != msg:
+            words.append(msg)
+    return None
 
 
 def skill_files() -> list[tuple[str, Path, str]]:
@@ -52,3 +74,4 @@ def register(ctx) -> None:
         )
     for name, path, desc in skill_files():
         ctx.register_skill(name, path, desc)
+    ctx.register_hook("pre_llm_call", keep_person_words)
