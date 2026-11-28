@@ -360,6 +360,29 @@ not. Rules 8 to 12 trade coverage for that.
     arguments. Found on the 1.7B v4 run of `refused-ssa1099`: the model made up a business and
     passed its own text, `Erie Golf Club self-employment: gross receipts 12,000 from W-2 box1
     wages.`, which rules 22 to 38 checked against itself and accepted.
+41. A yes is stated, not negated. A true flag (blind, can_be_claimed, full_time_student,
+    disabled, graduate, half_time, felony_drug) needs its word in the person's words with no
+    negation (no, not, nobody, no one, never, none, cannot, without, n't) among the four words
+    before it, and `can_be_claimed` needs words about this person being claimed (`claim me`,
+    `claims me`, `claimed as a dependent`, `my parents claim`), not `I claim my kids`. A true
+    flag that fails is dropped, as rule 13 drops one in v3. The shipped `tax_start` and
+    `tax_add_dependent` apply the same rule to their flags; there `has_ssn: false` needs the
+    words rule 13 needs, and `months_lived_with_you` other than 12 needs that number before
+    `month` in the words or the call is an error. Found on the 1.7B v4 run of
+    `hoh-2-children`: the model passed `taxpayer_can_be_claimed: true` for a parent who said
+    nothing of it, which removed her earned income credit (a silent wrong), and `Nobody can
+    claim me as a dependent` would have passed the old word `claim`.
+42. Nothing the person wrote is left out. When the session holds the person's words (rule 40),
+    `tax_compute` finds every amount (rule 10's amounts, dates and bare years removed) and every
+    full date in those words, folded as rule 40 folds them. Each must lie inside a text that a
+    shipped tool accepted (a call that answered no error). A form's `also_says` part is not
+    covered by the form: those amounts must come in through another tool. An amount or date
+    outside every accepted text stops the return for a person (`unsupported_documents`, so the
+    outcome is `needs_human`). Rule 22 already makes every amount inside an accepted text be
+    used, so with this rule no amount the person wrote can be dropped silently. Found on the
+    1.7B v4 run of `schedc-profit-freelancer`: the business was entered with gross receipts
+    only, and every expense and the 6,000.00 of estimated tax were never entered; the return
+    was prepared (a silent wrong).
 
 ## Cases
 
@@ -496,3 +519,13 @@ not. Rules 8 to 12 trade coverage for that.
 | `tax_add_business` text `Erie Golf Club self-employment: gross receipts 12,000` when the person wrote only a W-2 from Erie Golf Club | error: the text is not in what the person wrote; nothing saved (rule 40) |
 | the same call with text copied from the person's message, spaces and case changed | accepted (rule 40) |
 | Hermes session with no `pre_llm_call` words, `tax_start` with text | error (rule 40, fails closed) |
+| states_true can_be_claimed in `Nobody can claim me as a dependent.` | false (rule 41) |
+| states_true can_be_claimed in `I claim my two sons.` | false (rule 41) |
+| states_true can_be_claimed in `My parents claim me as a dependent.` | true (rule 41) |
+| states_true blind in `I am not blind.` / `I am blind.` | false / true (rule 41) |
+| states_true full_time_student in `He is a full-time student and is not working.` | true (rule 41) |
+| `tax_start` hoh with `taxpayer_can_be_claimed: true`, words say nothing of it | saved without can_be_claimed; EIC computed (rule 41) |
+| words `W-2 ... 33,820.00 ...` and `I paid local estimated tax of 500.00.`; only the W-2 read | `tax_compute` outcome `needs_human`, naming 500 (rule 42) |
+| words with a 1098 line `... 9,000.00. I also gave 500.00 to my church.`; the 1098 read, the church gift never entered | `needs_human` (rule 42) |
+| the same words with the gift entered through `tax_set_deductions` | not stopped by rule 42 |
+| words naming a child born 2016-01-20 in a line never passed to any tool | `needs_human` (rule 42) |

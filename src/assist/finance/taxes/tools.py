@@ -278,6 +278,8 @@ def _start_checked(args: dict, session: dict) -> dict:
     problems += [p for p in X.about_me_coverage(words, 1)]  # rule 28; rule 29 is checked at tax_compute
     if problems:
         return {"error": "; ".join(problems) + "."}
+    args = {**args, **{a: None for a, key in (("taxpayer_blind", "blind"), ("taxpayer_can_be_claimed", "can_be_claimed"),
+                                               ("spouse_blind", "blind")) if args.get(a) is True and not X.states_true(key, words)}}  # rule 41
     out = start(args, session)
     if "error" not in out:
         session["tax_about"] = [_about(words, roles)]
@@ -306,6 +308,14 @@ def _dependent_checked(args: dict, session: dict) -> dict:
                          + (f" (those are {', '.join(dobs)})" if dobs else "") + ". Pass their words about this person as text."}
     if not any(str(args.get("name") or "").strip().lower() in a["text"].lower() for a in about):
         return {"error": f"name {args.get('name')!r} is not in the person's words. Use the name they gave."}
+    said = " ".join(a["text"] for a in about)
+    args = {**args, **{a: None for a, key in (("full_time_student", "full_time_student"), ("permanently_disabled", "disabled"))
+                       if args.get(a) is True and not X.states_true(key, said)}}  # rule 41
+    if args.get("has_ssn") is False and not X._NO_SSN.search(said.lower()):
+        args["has_ssn"] = None  # rule 13: an SSN problem must be stated
+    m = args.get("months_lived_with_you")
+    if m is not None and m != 12 and not re.search(rf"\b{m}\s*(?:full\s+)?months?\b", said, re.I):
+        return {"error": f"months_lived_with_you {m} is not in the person's words. Leave it out if they lived with you all year."}
     return add_dependent(args, session)
 
 
@@ -379,7 +389,7 @@ def read_document(args: dict, session: dict) -> dict:
 
 def do_compute(args: dict, session: dict) -> dict:
     facts = copy.deepcopy(_facts(session))
-    missed = text_coverage(session) + about_coverage(session)
+    missed = text_coverage(session) + about_coverage(session) + words_coverage(session)
     if missed:
         facts.setdefault("unsupported_documents", []).extend(missed)
     out = compute(facts)
@@ -488,16 +498,54 @@ def _own_words(t: Tool) -> Tool:
         return t
 
     def handler(args: dict, session: dict, _h=t.handler) -> dict:
-        for k in keys:
-            v = args.get(k)
-            if isinstance(v, str) and v.strip():
-                problem = words_problem(v, session)
-                if problem:
-                    return {"error": problem}
-        return _h(args, session)
+        given = {k: args[k] for k in keys if isinstance(args.get(k), str) and args[k].strip()}
+        for v in given.values():
+            problem = words_problem(v, session)
+            if problem:
+                return {"error": problem}
+        out = _h(args, session)
+        if not (isinstance(out, dict) and "error" in out):  # rule 42: what an accepted call covers
+            for k, v in given.items():
+                session.setdefault("tax_passed", []).append({
+                    "text": v, "amounts": k == "text" and t.name in AMOUNT_TOOLS,
+                    "holes": [out["also_says"]] if k == "text" and out.get("also_says") else []})
+        return out
     if hasattr(t.handler, "unchecked"):
         handler.unchecked = t.handler.unchecked
     return dataclasses.replace(t, handler=handler)
+
+
+AMOUNT_TOOLS = ("tax_read_document", "tax_add_business", "tax_set_deductions", "tax_set_payments", "tax_add_529")
+_DATE_ANY_CASE = re.compile(X._ANY_DATE.pattern, re.I)
+
+
+def words_coverage(session: dict) -> list[str]:
+    """SPEC-extract rule 42: every amount and date in the person's words lies inside a text a shipped tool
+    accepted (amounts only inside the tools that take amounts, never in a form's also_says part)."""
+    words = session.get("person_words")
+    if not words:
+        return []
+    w = _fold("\n".join(words))
+    dates, money = bytearray(len(w)), bytearray(len(w))
+    for p in session.get("tax_passed", []):
+        t = _fold(p["text"])
+        i = w.find(t)
+        if i < 0 or not t:
+            continue
+        dates[i:i + len(t)] = b"\1" * len(t)
+        if p["amounts"]:
+            money[i:i + len(t)] = b"\1" * len(t)
+            for h in p["holes"]:
+                j = w.find(_fold(h), i, i + len(t))
+                if j >= 0 and h.strip():
+                    money[j:j + len(_fold(h))] = b"\0" * len(_fold(h))
+    blank = lambda m: " " * len(m.group())
+    plain = X._BARE_YEAR.sub(blank, _DATE_ANY_CASE.sub(blank, w))
+    missed = [w[a:b] for a, b, _ in X._amount_spots(plain) if not all(money[a:b])]
+    missed += [m.group() for m in _DATE_ANY_CASE.finditer(w) if not all(dates[m.start():m.end()])]
+    if not missed:
+        return []
+    return [X.unreadable(f"not entered: {', '.join(dict.fromkeys(missed))} in what the person wrote")]
 
 
 TOOLS = [_own_words(t) for t in ALL_TOOLS if t.name not in MANUAL_FORM_TOOLS]

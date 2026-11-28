@@ -284,8 +284,19 @@ KEY_BOX = {"w2": ("box1",), "f1099int": ("box1",), "f1099div": ("box1a",), "f109
 NAME_FIELDS = ("name", "beneficiary", "employer", "payer", "school")
 COUNT_WORDS = {"months_lived": r"month|year", "aotc_years_claimed": r"claim|credit"}
 ITEM_NEEDS = {"contributions_529": ("beneficiary", "amount"), "dependents": ("dob",)}
-TRUE_WORDS = {"blind": r"blind", "can_be_claimed": r"claim", "full_time_student": r"student", "disabled": r"disab",
+TRUE_WORDS = {"blind": r"blind", "full_time_student": r"student", "disabled": r"disab",
+              "can_be_claimed": r"claims? me\b|claimed me\b|claimed as (?:a|their|his|her) dependent|(?:my|our) (?:parents?|mom|dad|mother|father) claims?\b",
               "graduate": r"(?<!under)graduate", "half_time": r"half", "felony_drug": r"felony"}
+_NEGATION = re.compile(r"\b(?:no|not|nobody|never|none|cannot|without)\b|n't\b|\bno one\b", re.I)
+
+
+def states_true(key: str, text: str) -> bool:
+    """Rule 41: the text states this flag, with no negation among the four words before its word."""
+    for m in re.finditer(TRUE_WORDS[key], text, re.I):
+        before = " ".join(re.findall(r"[\w']+", text[:m.start()])[-4:])
+        if not _NEGATION.search(before):
+            return True
+    return False
 
 
 def money_amounts(text: str) -> list[float]:
@@ -477,7 +488,7 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
                 return _BAD
             return v
         if spec == F.BOOL:
-            if v is True and key in TRUE_WORDS and not re.search(TRUE_WORDS[key], low):
+            if v is True and key in TRUE_WORDS and not states_true(key, low):
                 return None
             if v is False and key == "ssn_valid" and not _NO_SSN.search(low):
                 return None  # rule 13: an SSN problem must be stated

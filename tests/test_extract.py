@@ -652,3 +652,52 @@ def test_forms_come_only_through_code_rule_39():
     assert "error" in by["tax_read_document"].call({"text": "my pay stub says 500"}, s)
     by["tax_note_document"].call({"document": "pay stub"}, s)
     assert by["tax_compute"].call({}, s)["outcome"] == "needs_human"
+
+
+def test_a_yes_is_stated_not_negated_rule_41():
+    from assist.finance.taxes import tools as T
+    from assist.finance.taxes.extract import states_true
+    for key, text, want in [("can_be_claimed", "Nobody can claim me as a dependent.", False),
+                            ("can_be_claimed", "I claim my two sons.", False),
+                            ("can_be_claimed", "My parents claim me as a dependent.", True),
+                            ("blind", "I am not blind.", False), ("blind", "I am blind.", True),
+                            ("full_time_student", "He is a full-time student and is not working.", True),
+                            ("felony_drug", "I have no drug felony.", False)]:
+        assert states_true(key, text) is want, (key, text)
+    by = {t.name: t for t in T.TOOLS}
+    words = ("Single parent, head of household, born September 9, 1988. Two sons live with me all year, "
+             "both with SSNs: Theo born January 20, 2016, and Max born August 3, 2021.")
+    s = {}
+    assert by["tax_start"].call({"filing_status": "hoh", "taxpayer_dob": "1988-09-09", "text": words,
+                                 "taxpayer_can_be_claimed": True, "taxpayer_blind": True}, s)["ok"]
+    assert s["tax_facts"]["taxpayer"] == {"dob": "1988-09-09"}
+    dep = {"name": "Theo", "dob": "2016-01-20", "text": words}
+    assert by["tax_add_dependent"].call({**dep, "full_time_student": True, "has_ssn": False}, s)["ok"]
+    assert s["tax_facts"]["dependents"][0] == {"name": "Theo", "dob": "2016-01-20"}
+    assert "error" in by["tax_add_dependent"].call({"name": "Max", "dob": "2021-08-03", "text": words, "months_lived_with_you": 6}, s)
+
+
+def test_nothing_the_person_wrote_is_left_out_rule_42():
+    from assist.finance.taxes import tools as T
+    by = {t.name: t for t in T.TOOLS}
+    about = "Single, born 1990-01-01."
+    w2 = "W-2 from Acme: box 1 wages 33,820.00; box 16 state wages 33,820.00."
+
+    def run(words, calls):
+        s = {"person_words": [words], "words_required": True}
+        assert by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": about}, s)["ok"]
+        for name, args in calls:
+            assert "error" not in by[name].call(args, s), (name, args)
+        return by["tax_compute"].call({}, s)
+
+    out = run(f"{about}\n{w2}\nI paid local estimated tax of 500.00.", [("tax_read_document", {"text": w2})])
+    assert out["outcome"] == "needs_human" and any("500.00" in f for f in out["flags"])
+    gift = "1098 from Erie Bank: box 1 mortgage interest 9,000.00. I also gave 500.00 to my church."
+    words = f"{about}\n{w2}\n{gift}"
+    read = [("tax_read_document", {"text": w2}), ("tax_read_document", {"text": gift})]
+    assert run(words, read)["outcome"] == "needs_human"  # the also_says gift was never entered
+    entered = read + [("tax_set_deductions", {"text": "I also gave 500.00 to my church.", "charity_cash": 500})]
+    assert run(words, entered)["outcome"] != "needs_human"
+    kid = "My son Sam was born 2016-01-20 and lives with me."
+    assert run(f"{about}\n{w2}\n{kid}", read[:1])["outcome"] == "needs_human"
+    assert run(f"{about}\n{w2}", read[:1])["outcome"] != "needs_human"
