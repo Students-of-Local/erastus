@@ -31,6 +31,8 @@ When the model server cannot be reached, run.py writes no record and exits 3, an
 `scripts/eval-plan.sh` stops, so a resumed run retries those cases. On 2026-11-28 the kernel
 OOM killer stopped Ollama while it loaded the 24B model beside a 5 GB virtual machine; before
 this rule, every later case was written as a failure in 0.0 seconds.
+An HTTP error from a server that is up (Ollama answers 500 when a model's tool call is cut off
+at the token limit) is the model giving no answer on that turn, and is judged like any other.
 
 ## Variants
 
@@ -53,6 +55,11 @@ chapel1, CPU only, 8 cores, 23 GB RAM, shared with other jobs (load 10 to 17 dur
 Ollama with Q4_K_M GGUF builds: LFM3 1.7B (the 1.7B class), LFM2.5 8B-A1B (8B class) and LFM2.5
 24B-A2B (the nearest to the 30B class on this host). No 70B class model fits on this host, so
 that class is not measured.
+
+The 24B is not measured either. On 2026-11-28 it needed about 11 GB of RAM and 12 GB of swap to
+load beside a 5 GB virtual machine, and the kernel OOM killer stopped Ollama, and other agent
+sessions with it, before the first answer. Loading it again on this shared host would risk
+those sessions, so its row waits for a host with about 24 GB free.
 
 Thinking is off (`think: false`): LFM3 otherwise spends the token budget thinking and returns
 empty content.

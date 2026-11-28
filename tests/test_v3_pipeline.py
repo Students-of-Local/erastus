@@ -389,3 +389,14 @@ def test_an_unreachable_model_server_writes_no_record_and_exits_3(tmp_path, monk
     assert p.returncode == 3, p.stderr
     assert "unreachable" in p.stderr
     assert all(not f.read_text().strip() for f in tmp_path.glob("*.jsonl"))
+
+
+def test_an_http_error_from_a_live_server_is_an_empty_answer(monkeypatch):
+    import io
+    import urllib.error
+
+    def boom(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 500, "Internal Server Error", {}, io.BytesIO(b'{"error":"parse"}'))
+    monkeypatch.setattr(H.urllib.request, "urlopen", boom)
+    out = H.chat("m", [{"role": "user", "content": "hi"}], tools=[{}])
+    assert out["message"]["content"] == "" and "HTTP 500" in out["server_error"]

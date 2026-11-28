@@ -61,8 +61,11 @@ def chat(model: str, messages: list, tools=None, fmt=None, num_ctx=16384, timeou
     if fmt:
         body["format"] = fmt
     req = urllib.request.Request(OLLAMA, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        res = json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as e:  # the server answered: a broken model reply (such as a cut-off tool call) is an empty answer
+        return {"message": {"role": "assistant", "content": ""}, "server_error": f"HTTP {e.code}: {e.read()[:200]!r}"}
     msg = res.get("message", {})
     if fmt and not msg.get("content", "").strip() and not msg.get("tool_calls"):
         # LFM2.5 8B thinks even with think false and runs out of tokens before answering; an
