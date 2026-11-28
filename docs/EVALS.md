@@ -95,7 +95,7 @@ dropped with no stop. Each failure was traced to a reading rule and fixed (SPEC-
 to 37), with a test that fails when the rule is turned off. `tests/test_generated_cases.py` keeps
 120 generated cases in the suite.
 
-Result on commit 58d8bca, seeds 0 to 29,999 (`evals/runs/stress/final-30000.json`): 330,000
+Result on commit 314b2a4, seeds 0 to 29,999 (`evals/runs/stress/final-30000-314b2a4.json`): 330,000
 runs, 0 failures. The perfect and kind_flipper readers passed all 30,000; no stand-in gave a
 silent wrong. With no failures in 30,000 cases, the 95% upper bound on the silent wrong rate is
 3/30,000 = 0.01% for each stand-in. Passes by stand-in (a pass is a right return; the rest
@@ -107,10 +107,10 @@ stopped for a person):
 | kind_flipper | 30,000 | 0 |
 | swapper | 30,000 | 0 |
 | notes_skipper | 30,000 | 0 |
-| misfiler | 24,219 | 0 |
+| misfiler | 24,277 | 0 |
 | dropper | 24,173 | 0 |
 | confuser | 12,145 | 0 |
-| fuzzer | 9,502 | 0 |
+| fuzzer | 9,503 | 0 |
 | empty, liar, status_flipper | 0 | 0 |
 
 Rule 37 (code reads a plainly labeled line the model missed) raised passes with no new silent
