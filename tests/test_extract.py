@@ -701,3 +701,17 @@ def test_nothing_the_person_wrote_is_left_out_rule_42():
     kid = "My son Sam was born 2016-01-20 and lives with me."
     assert run(f"{about}\n{w2}\n{kid}", read[:1])["outcome"] == "needs_human"
     assert run(f"{about}\n{w2}", read[:1])["outcome"] != "needs_human"
+
+
+def test_a_reworded_text_gets_the_closest_real_line_rule_40():
+    from assist.finance.taxes import tools as T
+    by = {t.name: t for t in T.TOOLS}
+    line = ("Single parent, head of household, born September 9, 1988. Two sons live with me all year, both with SSNs: "
+            "Theo born January 20, 2016, and Max born August 3, 2021.")
+    s = {"person_words": [line + "\nW-2 from Lake Erie Logistics Co (mine): box 1 wages 33,820.00."], "words_required": True}
+    start = {"filing_status": "head_of_household", "taxpayer_dob": "1988-09-09",
+             "text": "I am a single parent, head of household, born September 9, 1988."}
+    out = by["tax_start"].call(start, s)
+    assert repr(line) in out["error"]
+    assert by["tax_start"].call({**start, "text": line}, s)["ok"]
+    assert s["tax_facts"]["filing_status"] == "hoh"

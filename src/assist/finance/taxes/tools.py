@@ -94,6 +94,16 @@ def _add(kind: str, spec: dict):
     return handler
 
 
+_STATUS_NAMES = {"head_of_household": "hoh", "married_filing_jointly": "mfj", "married_filing_separately": "mfs",
+                 "qualifying_surviving_spouse": "qss", "qualifying_widow": "qss", "qualifying_widower": "qss"}
+
+
+def status_key(value) -> str | None:
+    """Rule 40: a spelled-out filing status is its short key (the words still decide it, rule 34)."""
+    v = re.sub(r"[\s-]+", "_", str(value or "").strip().lower())
+    return _STATUS_NAMES.get(v, v or None)
+
+
 def start(args: dict, session: dict) -> dict:
     status = args.get("filing_status")
     if status not in F.STATUSES:
@@ -263,6 +273,7 @@ def _start_checked(args: dict, session: dict) -> dict:
     if not words:
         return {"error": "text is required: the person's own words about filing status, birth dates and who lives with them, exactly as given."}
     problems = []
+    args = {**args, "filing_status": status_key(args.get("filing_status"))}
     said = X.status_from_words(words)
     if said is None:
         problems.append("the text does not state a filing status; ask the person and pass their answer")
@@ -488,8 +499,12 @@ def words_problem(value: str, session: dict) -> str | None:
                 "A person must prepare this return.") if session.get("words_required") else None
     if _fold(value) in _fold("\n".join(words)):
         return None
+    mine = set(re.findall(r"[a-z0-9]+", _fold(value)))
+    lines = [ln for w in words for ln in X.split_documents(w)]
+    best = max(lines, key=lambda ln: len(mine & set(re.findall(r"[a-z0-9]+", _fold(ln)))), default="")
     return (f"This text is not in what the person wrote: {value[:80]!r}. Copy their words exactly, "
-            "or leave the amount out if they did not say it.")
+            "or leave the amount out if they did not say it."
+            + (f" The closest line they wrote is: {best!r}" if best else ""))
 
 
 def _own_words(t: Tool) -> Tool:

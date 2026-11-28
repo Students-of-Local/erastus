@@ -357,7 +357,13 @@ not. Rules 8 to 12 trade coverage for that.
     closed: a session with no captured words refuses every such argument, so a hook that stops
     firing stops returns instead of letting text through unchecked. Outside Hermes (the CLI,
     tests) a session with no captured words is not checked, because the person types the
-    arguments. Found on the 1.7B v4 run of `refused-ssa1099`: the model made up a business and
+    arguments. The error quotes the line of the person's words that shares the most words with
+    the text, so a model that reworded them can copy the real line; that line is checked again
+    like any other. `tax_start` takes the spelled-out filing statuses (`head_of_household`,
+    `married filing jointly`, `married_filing_separately`, `qualifying_surviving_spouse`) as
+    their short keys; the status is still checked against the words (rule 34). On the 8B v4
+    run of `hoh-2-children` the model reworded the same text six times and never started.
+    Found on the 1.7B v4 run of `refused-ssa1099`: the model made up a business and
     passed its own text, `Erie Golf Club self-employment: gross receipts 12,000 from W-2 box1
     wages.`, which rules 22 to 38 checked against itself and accepted.
 41. A yes is stated, not negated. A true flag (blind, can_be_claimed, full_time_student,
@@ -529,3 +535,5 @@ not. Rules 8 to 12 trade coverage for that.
 | words with a 1098 line `... 9,000.00. I also gave 500.00 to my church.`; the 1098 read, the church gift never entered | `needs_human` (rule 42) |
 | the same words with the gift entered through `tax_set_deductions` | not stopped by rule 42 |
 | words naming a child born 2016-01-20 in a line never passed to any tool | `needs_human` (rule 42) |
+| text `I am a single parent, head of household, born September 9, 1988.` against words `Single parent, head of household, born September 9, 1988. Two sons ...` | error quoting `Single parent, head of household, born September 9, 1988. Two sons ...` (rule 40) |
+| `tax_start` filing_status `head_of_household` with words saying head of household | saved as `hoh` (rule 40) |
