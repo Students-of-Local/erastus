@@ -47,7 +47,13 @@ You plan and explain. You never move money, pay a bill or sign in anywhere, and 
    `status` and the new `monthly_needed`.
 9. At month end, call `budget_check_spending` with actual spending per category. Report each
    overrun (largest first) and each `short` row.
-10. Offer to save with `budget_save` (name like `home`). Load it next time with `budget_load`.
+10. To check that the budget works day by day, ask the date of each next paycheck and each
+    bill's next due date, and pass it as `next_date` to `budget_add_income` and
+    `budget_add_expense`. Ask the checking balance today, then call `budget_cash_flow` with it as
+    `start_balance`. Report `works`, the `lowest` balance and its date, `first_short` and
+    `cushion_needed`. If `assumed` lists any item, say those dates were assumed (bills first, pay
+    last) and ask for the real dates.
+11. Offer to save with `budget_save` (name like `home`). Load it next time with `budget_load`.
 
 ## Sources
 

@@ -1,4 +1,5 @@
-"""Budget arithmetic: frequency conversion, zero-based view, 50/30/20, emergency fund, goals.
+"""Budget arithmetic: frequency conversion, zero-based view, 50/30/20, emergency fund, goals,
+and the day by day cash flow of one checking account.
 
 Pure functions, no I/O except reading the packaged rules file once. Money is whole cents (int)
 inside and a two-decimal string on the way out (SPEC-budgeting rule 2). Rule numbers below refer
@@ -7,8 +8,9 @@ to docs/SPEC-budgeting.md.
 
 from __future__ import annotations
 
+import calendar
 import tomllib
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -192,3 +194,151 @@ def check_spending(budget: dict, actual: dict) -> dict:
     overruns.sort(key=lambda x: -x[0])
     return {"rows": rows, "overruns": [r for _, r in overruns], "short": short,
             "planned": money(planned_sum), "actual": money(actual_sum), "difference": money(actual_sum - planned_sum)}
+
+
+# Cash flow (rules 17 to 24).
+
+INCOME_PERIOD_DAYS = {"weekly": 6, "biweekly": 13, "semimonthly": 14}
+STEP_MONTHS = {"monthly": 1, "quarterly": 3, "annual": 12}
+LOOKBACK_DAYS = 366
+
+
+def add_months(d: date, k: int, day: int | None = None) -> date:
+    """k calendar months after d, on min(day, last day of that month); day defaults to d.day (rule 17)."""
+    y, m = divmod(d.month - 1 + k, 12)
+    y += d.year
+    return date(y, m + 1, min(day or d.day, calendar.monthrange(y, m + 1)[1]))
+
+
+def _iso(v) -> date:
+    return v if isinstance(v, date) else date.fromisoformat(v)
+
+
+def event_dates(anchor: date, frequency: str, start: date, end: date) -> list[date]:
+    """Every date from anchor on that falls in [start, end) (rule 18)."""
+    out = []
+    if frequency in ("weekly", "biweekly"):
+        step = timedelta(days=7 if frequency == "weekly" else 14)
+        d = anchor
+        while d < end:
+            if d >= start:
+                out.append(d)
+            d += step
+    elif frequency in STEP_MONTHS:
+        k = 0
+        while (d := add_months(anchor, STEP_MONTHS[frequency] * k, anchor.day)) < end:
+            if d >= start:
+                out.append(d)
+            k += 1
+    elif frequency == "semimonthly":
+        lo = anchor.day if anchor.day <= 15 else anchor.day - 15
+        month = anchor.replace(day=1)
+        while month < end:
+            for day in (lo, lo + 15):
+                d = add_months(month, 0, day)
+                if anchor <= d < end and d >= start:
+                    out.append(d)
+            month = add_months(month, 1)
+    else:
+        raise ValueError(f"unknown frequency {frequency!r}")
+    return out
+
+
+def worst_anchor(kind: str, frequency: str, start: date) -> date:
+    """Anchor for an undated item: bills on the first day, pay on the last day of its first period (rule 19)."""
+    if kind == "expense":
+        return start
+    if frequency in INCOME_PERIOD_DAYS:
+        return start + timedelta(days=INCOME_PERIOD_DAYS[frequency])
+    return add_months(start, STEP_MONTHS[frequency], start.day) - timedelta(days=1)
+
+
+def _scaled(c: int, pct) -> int:
+    """One income event scaled by 1 + pct/100, rounded half up to the cent (rule 20)."""
+    return int((Decimal(c) * (100 + D(pct)) / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def cash_flow(budget: dict, start_balance, start: date, months: int = 12, buffer=0,
+              income_change_pct=0, one_time=()) -> dict:
+    """Simulate checking one day at a time: outflows, then inflows, on each item's own dates."""
+    if isinstance(months, bool) or not isinstance(months, int) or not 1 <= months <= 24:
+        return {"error": f"months must be a whole number 1 to 24, got {months!r}"}
+    if not -100 <= D(income_change_pct) <= 100:
+        return {"error": f"income_change_pct must be -100 to 100 (for example -10 for a 10% pay cut), got {income_change_pct!r}"}
+    end = add_months(start, months)
+    earliest = start - timedelta(days=LOOKBACK_DAYS)
+    outs: dict[date, int] = {}
+    ins: dict[date, int] = {}
+    assumed, events = [], 0
+    items = [("income", i) for i in budget.get("income", [])] + [("expense", e) for e in budget.get("expenses", [])]
+    for kind, item in items:
+        if item.get("next_date"):
+            anchor = _iso(item["next_date"])
+            if not earliest <= anchor < end:
+                return {"error": f"next_date for {item['name']} must be from {earliest} to {end - timedelta(days=1)} "
+                                 f"(no more than {LOOKBACK_DAYS} days before start, before the window ends), got {anchor}"}
+        else:
+            anchor = worst_anchor(kind, item["frequency"], start)
+            assumed.append(item["name"])
+        c = cents(item["amount"])
+        for d in event_dates(anchor, item["frequency"], start, end):
+            events += 1
+            if kind == "income":
+                ins[d] = ins.get(d, 0) + _scaled(c, income_change_pct)
+            else:
+                outs[d] = outs.get(d, 0) + c
+    for ev in one_time:
+        d = _iso(ev["date"])
+        if not start <= d < end:
+            return {"error": f"one_time {ev['name']} date must be from {start} to {end - timedelta(days=1)}, got {d}"}
+        if ev["kind"] not in ("income", "expense"):
+            return {"error": f"one_time {ev['name']} kind must be income or expense, got {ev['kind']!r}"}
+        book = ins if ev["kind"] == "income" else outs
+        book[d] = book.get(d, 0) + cents(ev["amount"])
+        events += 1
+
+    opening, floor = cents(start_balance), cents(buffer)
+    bal, low, low_date, first_short, short_days = opening, None, start, None, 0
+    total_in = total_out = 0
+    periods = []
+    for k in range(months):
+        p_from, p_end = add_months(start, k), add_months(start, k + 1)
+        p_open, p_in, p_out, p_low = bal, 0, 0, None
+        d = p_from
+        while d < p_end:
+            o, i = outs.get(d, 0), ins.get(d, 0)
+            bal -= o
+            if low is None or bal < low:
+                low, low_date = bal, d
+            if p_low is None or bal < p_low:
+                p_low = bal
+            if bal < floor:
+                short_days += 1
+                if first_short is None:
+                    first_short = d
+            bal += i
+            p_in, p_out = p_in + i, p_out + o
+            d += timedelta(days=1)
+        # Rule 23: a period closes on its own sums and the next opens where it closed.
+        if p_open + p_in - p_out != bal:
+            raise AssertionError(f"cash flow period {p_from} does not balance")
+        total_in, total_out = total_in + p_in, total_out + p_out
+        periods.append({"from": p_from.isoformat(), "to": (p_end - timedelta(days=1)).isoformat(),
+                        "in": money(p_in), "out": money(p_out), "end_balance": money(bal), "low": money(p_low)})
+    if opening + total_in - total_out != bal or sum(ins.values()) != total_in or sum(outs.values()) != total_out:
+        raise AssertionError("cash flow totals do not balance")
+
+    cushion = max(floor - low, 0)
+    flags = []
+    if assumed:
+        flags.append({"level": "review", "message": f"No date given for {', '.join(assumed)}: bills were put on the first day and pay on the last day of each period. Give each item's next_date for a closer plan.", "cite": "SPEC-budgeting rule 19"})
+    if first_short is not None:
+        flags.append({"level": "review", "message": f"The balance falls to {money(low)} on {low_date}, below {money(floor)}, first on {first_short}. Starting with {money(cushion)} more makes it work.", "cite": "SPEC-budgeting rule 24"})
+    return {
+        "start_balance": money(opening), "end_balance": money(bal), "total_in": money(total_in),
+        "total_out": money(total_out), "lowest": {"balance": money(low), "date": low_date.isoformat()},
+        "first_short": first_short.isoformat() if first_short else None, "short_days": short_days,
+        "buffer": money(floor), "cushion_needed": money(cushion), "works": first_short is None,
+        "events": events, "window": {"from": start.isoformat(), "to": (end - timedelta(days=1)).isoformat()},
+        "periods": periods, "assumed": assumed, "flags": flags,
+    }

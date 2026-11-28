@@ -12,7 +12,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from assist.core.registry import Tool, boolean, integer, num, text
+from assist.core.registry import Tool, array, boolean, integer, num, text
 
 from . import engine as E
 
@@ -59,7 +59,18 @@ def _item_errors(args: dict, b: dict) -> list[str]:
         errors.append(e)
     if args.get("frequency") not in E.FREQUENCIES:
         errors.append(f"frequency must be one of {list(E.FREQUENCIES)}, got {args.get('frequency')!r}")
+    if args.get("next_date") not in (None, ""):
+        _, e = _date(args["next_date"], "next_date")
+        if e:
+            errors.append(e)
     return errors
+
+
+def _item(args: dict) -> dict:
+    item = {"name": args["name"].strip(), "amount": args["amount"], "frequency": args["frequency"]}
+    if args.get("next_date") not in (None, ""):
+        item["next_date"] = args["next_date"]
+    return item
 
 
 def add_income(args: dict, session: dict) -> dict:
@@ -67,7 +78,7 @@ def add_income(args: dict, session: dict) -> dict:
     errors = _item_errors(args, b)
     if errors:
         return {"error": "; ".join(errors)}
-    item = {"name": args["name"].strip(), "amount": args["amount"], "frequency": args["frequency"]}
+    item = _item(args)
     b["income"].append(item)
     return {"ok": True, "saved": item["name"], "monthly": E.money(E.monthly_cents(item["amount"], item["frequency"])),
             "next": "Add every other income, then each expense with budget_add_expense."}
@@ -82,7 +93,7 @@ def add_expense(args: dict, session: dict) -> dict:
         errors.append("essential must be true or false")
     if errors:
         return {"error": "; ".join(errors)}
-    item = {"name": args["name"].strip(), "amount": args["amount"], "frequency": args["frequency"], "category": args["category"]}
+    item = _item(args) | {"category": args["category"]}
     if args.get("essential") is not None:
         item["essential"] = args["essential"]
     b["expenses"].append(item)
@@ -186,6 +197,54 @@ def goal_progress(args: dict, session: dict) -> dict:
     return E.goal_progress(goal, as_of)
 
 
+def _one_time(v) -> tuple[list, str | None]:
+    if v in (None, ""):
+        return [], None
+    if not isinstance(v, list):
+        return [], "one_time must be a list of {name, amount, date, kind}"
+    out = []
+    for ev in v:
+        if not isinstance(ev, dict) or not isinstance(ev.get("name"), str) or not ev["name"].strip():
+            return [], "each one_time event needs a name, e.g. Car repair"
+        if (e := _amount(ev.get("amount"), f"one_time {ev['name']} amount")):
+            return [], e
+        d, e = _date(ev.get("date"), f"one_time {ev['name']} date")
+        if e:
+            return [], e
+        if ev.get("kind") not in ("income", "expense"):
+            return [], f"one_time {ev['name']} kind must be income or expense, got {ev.get('kind')!r}"
+        out.append({"name": ev["name"].strip(), "amount": ev["amount"], "date": d, "kind": ev["kind"]})
+    return out, None
+
+
+def cash_flow(args: dict, session: dict) -> dict:
+    b = _budget(session)
+    bal = args.get("start_balance")
+    if isinstance(bal, bool) or not isinstance(bal, (int, float)):
+        return {"error": f"start_balance must be a number (today's checking balance, no $ or commas), got {bal!r}"}
+    start, e = _as_of({"as_of": args.get("start")})
+    if e:
+        return {"error": e.replace("as_of", "start")}
+    months = args.get("months", 12)
+    if isinstance(months, bool) or not isinstance(months, int):
+        return {"error": f"months must be a whole number 1 to 24, got {months!r}"}
+    buffer = args.get("buffer", 0) or 0
+    if (e := _amount(buffer, "buffer")):
+        return {"error": e}
+    pct = args.get("income_change_pct", 0) or 0
+    if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+        return {"error": f"income_change_pct must be a number -100 to 100, got {pct!r}"}
+    one_time, e = _one_time(args.get("one_time"))
+    if e:
+        return {"error": e}
+    if not (b["income"] or b["expenses"] or one_time):
+        return {"error": "add income and expenses first (budget_add_income, budget_add_expense)"}
+    out = E.cash_flow(b, bal, start, months, buffer, pct, one_time)
+    if "error" not in out:
+        out["say"] = "Say whether it works, the lowest balance and its date, first_short, cushion_needed, and every flag."
+    return out
+
+
 def _dir() -> Path:
     home = os.environ.get("ASSIST_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share", "assist")
     return Path(home) / "budgets"
@@ -230,14 +289,21 @@ def load(args: dict, session: dict) -> dict:
 
 _freq = text("how often", list(E.FREQUENCIES))
 _asof = text("today's date YYYY-MM-DD (optional)")
+_next = text("next date it happens YYYY-MM-DD (optional)")
+_event = {"type": "object", "properties": {
+    "name": text("short name"), "amount": num("dollars"), "date": text("date YYYY-MM-DD"),
+    "kind": text("income or expense", ["income", "expense"]),
+}, "required": ["name", "amount", "date", "kind"]}
 T = "assist-budgeting"
 TOOLS = [
     Tool("budget_add_income", "Add one take-home income source.", {
         "name": text("short name, e.g. Job"), "amount": num("take-home dollars each time"), "frequency": _freq,
+        "next_date": _next,
     }, add_income, T, ["name", "amount", "frequency"]),
     Tool("budget_add_expense", "Add one planned expense with its category.", {
         "name": text("short name, e.g. Rent"), "amount": num("dollars each time"), "frequency": _freq,
         "category": text("category", list(E.CATEGORIES)), "essential": boolean("must pay even in a hard month"),
+        "next_date": _next,
     }, add_expense, T, ["name", "amount", "frequency", "category"]),
     Tool("budget_remove_item", "Remove an income, expense or goal by name.", {"name": text("item name")}, remove_item, T, ["name"]),
     Tool("budget_summary", "Show the monthly budget and money left to assign.", {}, do_summary, T),
@@ -258,5 +324,11 @@ TOOLS = [
     Tool("goal_progress", "Record money added to a goal and check pace.", {
         "name": text("goal name"), "contribution": num("dollars added"), "as_of": _asof,
     }, goal_progress, T, ["name", "contribution"]),
+    Tool("budget_cash_flow", "Check the budget day by day: lowest balance and first short date.", {
+        "start_balance": num("checking balance on the start date"), "start": text("first day YYYY-MM-DD (default today)"),
+        "months": integer("months to check, 1 to 24 (default 12)"), "buffer": num("lowest balance wanted (default 0)"),
+        "income_change_pct": num("pay change in percent, e.g. -10"),
+        "one_time": array("one-time income or expenses", _event),
+    }, cash_flow, T, ["start_balance"]),
 ]
 SCHEMAS = [t.schema()["function"] for t in TOOLS]
