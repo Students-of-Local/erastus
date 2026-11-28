@@ -91,6 +91,12 @@ def form_kind(line: str) -> str | None:
     return None
 
 
+def form_count(text: str) -> int:
+    """Rule 43: form titles that start a line or follow a sentence end."""
+    starts = [m.end() for m in re.finditer(r"(?:^|\n|[.;]\s)", text)]
+    return sum(1 for i in starts if form_kind(text[i:]))
+
+
 def classifier_schema() -> dict:
     """Rule 3."""
     return {"type": "object", "properties": {"kinds": {"type": "array", "items": {"type": "string", "enum": list(LINE_KINDS)},
@@ -335,8 +341,12 @@ def read_form(line: str) -> dict:
         if m:
             facts["school"] = m.group(1).strip()
     rest = line
+    given: set[str] = set()
     for b in _BOX.finditer(line):
         box, seg = b.group(1).lower(), b.group(2).strip(" ;.,")
+        if box in given and not re.fullmatch(r"1[24][a-d]?", box):  # rule 43: one form gives each box once
+            out["problems"].append(f"{label} box {box} given twice")
+        given.add(box)
         rest = rest.replace(b.group(0), " ")
         amt = _amount(re.sub(r"\bcode\s+[A-Z]{1,2}\b", "", seg, flags=re.I))
         checked = bool(re.search(r"\bchecked\b", seg, re.I))

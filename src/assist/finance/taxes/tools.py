@@ -355,9 +355,12 @@ def read_document(args: dict, session: dict) -> dict:
                          "For other answers use tax_start, tax_add_dependent, tax_set_deductions, tax_set_payments or tax_add_business."}
     if kind.startswith("unsupported:"):
         return note_document({"document": kind.split(":", 1)[1].upper()}, session)
-    seen = session.setdefault("tax_forms_read", {})  # rule 39: form text -> its place in the facts
+    if X.form_count(args["text"]) > 1:  # rule 43
+        return {"error": "This text holds more than one form. Read each form by itself: one tax_read_document call per form."}
+    seen = session.setdefault("tax_forms_read", {})  # rule 39: folded form text -> its place in the facts
+    text_key = _fold(text)
     given = {k: args[k] for k in ("aotc_years_claimed", "completed_four_years", "felony_drug") if args.get(k) is not None} if kind == "f1098t" else {}
-    if text in seen and not given:  # one form read twice is still one form
+    if text_key in seen and not given:  # one form read twice is still one form
         return {"ok": True, "saved": "nothing", "note": "This form was already read and is not added again. Read the next form."}
     f = _facts(session)
     facts = dict(r["facts"])
@@ -371,10 +374,10 @@ def read_document(args: dict, session: dict) -> dict:
             if problems:
                 return {"error": "; ".join(dict.fromkeys(problems)) + "."}
             facts.update(kept)
-        if seen.get(text) is not None:  # the answers for a 1098-T already read go on that form, not on a second one
-            f["f1098t"][seen[text]].update(kept)
+        if seen.get(text_key) is not None:  # the answers for a 1098-T already read go on that form, not on a second one
+            f["f1098t"][seen[text_key]].update(kept)
             out = _ok(session, "f1098t answers")
-            out["read"] = f["f1098t"][seen[text]]
+            out["read"] = f["f1098t"][seen[text_key]]
             return out
     if kind == "deductions":
         ded = f.setdefault("deductions", {})
@@ -382,7 +385,7 @@ def read_document(args: dict, session: dict) -> dict:
             ded[k] = ded.get(k, 0) + v
     elif facts:
         f.setdefault(X.LIST_KINDS[kind], []).append(facts)
-    seen[text] = len(f[X.LIST_KINDS[kind]]) - 1 if kind != "deductions" and facts else None
+    seen[text_key] = len(f[X.LIST_KINDS[kind]]) - 1 if kind != "deductions" and facts else None
     stop = [X.unreadable(u) for u in r["unread"]] + [X.unreadable(f"{p}: {text}") for p in r["problems"]]
     if stop:
         f.setdefault("unsupported_documents", []).extend(stop)

@@ -715,3 +715,21 @@ def test_a_reworded_text_gets_the_closest_real_line_rule_40():
     assert repr(line) in out["error"]
     assert by["tax_start"].call({**start, "text": line}, s)["ok"]
     assert s["tax_facts"]["filing_status"] == "hoh"
+
+
+def test_one_form_per_read_rule_43():
+    from assist.finance.taxes import tools as T
+    by = {t.name: t for t in T.TOOLS}
+    a = "W-2 from UPMC Hamot (mine): box 1 wages 61,240.00; box 2 federal income tax withheld 5,200.00."
+    b = "W-2 from Erie Insurance (my spouse's): box 1 wages 43,530.00; box 2 federal income tax withheld 3,900.00."
+    s = {"person_words": [f"{a}\n{b}"], "words_required": True}
+    read = by["tax_read_document"]
+    assert read.call({"text": a}, s)["ok"] and read.call({"text": b}, s)["ok"]
+    for both in (f"{a}\n{b}", f"{a} {b}"):  # the 1.7B v4 mfj-two-earners-1-child call, on two lines or one
+        out = read.call({"text": both}, {"person_words": [both], "words_required": True})
+        assert "one tax_read_document call per form" in out["error"]
+        assert "one tax_read_document call per form" in read.call({"text": both}, s)["error"]
+    assert read.call({"text": "  " + a.upper().replace(" ", "  ")}, {**s, "words_required": False})["saved"] == "nothing"
+    assert [w["box1"] for w in s["tax_facts"]["w2"]] == [61240, 43530]
+    twice = read_form("W-2 from A: box 1 wages 10.00; box 2 federal income tax withheld 1.00; box 1 wages 20.00.")
+    assert "W-2 box 1 given twice" in twice["problems"]

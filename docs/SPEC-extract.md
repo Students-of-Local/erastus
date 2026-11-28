@@ -389,6 +389,15 @@ not. Rules 8 to 12 trade coverage for that.
     1.7B v4 run of `schedc-profit-freelancer`: the business was entered with gross receipts
     only, and every expense and the 6,000.00 of estimated tax were never entered; the return
     was prepared (a silent wrong).
+43. One form per read. `tax_read_document` refuses a text that holds more than one form title
+    (two or more of its lines start with one, or a title follows a sentence end inside one line),
+    and asks for one call per form; nothing is saved. `read_form` treats a box given twice in one
+    form as a problem, so a run that still mixes two forms stops for a person (this also guards
+    the v3 reader). Rule 39's repeat check compares texts folded as rule 40 folds them, so a form
+    read again with other spacing or case still adds nothing. Found on the 1.7B v4 run of
+    `mfj-two-earners-1-child` on 75daabb: after both W-2s were read, the model passed both W-2s
+    in one text; the reader kept the first W-2's employer and the second W-2's boxes, the spouse's
+    wages were counted twice and the return was prepared (a silent wrong).
 
 ## Cases
 
@@ -535,5 +544,9 @@ not. Rules 8 to 12 trade coverage for that.
 | words with a 1098 line `... 9,000.00. I also gave 500.00 to my church.`; the 1098 read, the church gift never entered | `needs_human` (rule 42) |
 | the same words with the gift entered through `tax_set_deductions` | not stopped by rule 42 |
 | words naming a child born 2016-01-20 in a line never passed to any tool | `needs_human` (rule 42) |
+| `tax_read_document` with two W-2 lines in one text | error naming one call per form; no W-2 saved (rule 43) |
+| `tax_read_document` with `W-2 from A: box 1 wages 10.00. W-2 from B: box 1 wages 20.00.` | error, nothing saved (rule 43) |
+| `read_form` on one W-2 line with box 1 given twice | a problem naming box 1, so the return stops (rule 43) |
+| one W-2 read, then the same text in upper case with doubled spaces | saved `nothing`, still one W-2 (rules 39 and 43) |
 | text `I am a single parent, head of household, born September 9, 1988.` against words `Single parent, head of household, born September 9, 1988. Two sons ...` | error quoting `Single parent, head of household, born September 9, 1988. Two sons ...` (rule 40) |
 | `tax_start` filing_status `head_of_household` with words saying head of household | saved as `hoh` (rule 40) |
