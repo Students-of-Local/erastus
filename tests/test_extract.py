@@ -609,7 +609,7 @@ def test_amount_use_and_business_words_rule_38():
     assert amount_use_problems([("deductions", {"mortgage_interest": 9000})], line) == []
     assert amount_use_problems([("deductions", {"mortgage_interest": 9000}), ("business", {"interest_mortgage": 9000})], line)
     assert amount_use_problems([("deductions", {"mortgage_interest": 1098})], line)
-    assert label_problems("business", {"interest_mortgage": 9000}, line) == ({}, ["business: the text names no business"])
+    assert label_problems("business", {"interest_mortgage": 9000}, line) == ({}, ["business: a business is not in the text"])
     q = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00."
     assert amount_use_problems([("payments", {"federal_estimated": 6000, "local_estimated_taxpayer": 500})], q) == []
     assert amount_use_problems([("payments", {"federal_estimated": 7500})], q)  # a per-period amount is never a summand

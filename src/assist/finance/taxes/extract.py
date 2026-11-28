@@ -977,7 +977,7 @@ def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
         return out
     if kind == "business":
         if obj and not _BUSINESS_WORDS.search(line):  # rule 38: a business needs business words
-            return {}, ["business: the text names no business"]
+            return {}, ["business: a business is not in the text"]
         return check(obj, "business"), problems
     return check(obj, kind), problems
 

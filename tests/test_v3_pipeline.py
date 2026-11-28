@@ -354,3 +354,17 @@ def test_every_misfile_never_silently_wrong_rule_38(cid, monkeypatch):
     monkeypatch.setattr(H, "chat", H.chat)  # misfile_all sets H.chat; put it back after
     bad = [(k, f, a, w) for _, k, f, a, silent, w in M.misfiles(case) if silent]
     assert bad == []
+
+
+def test_a_made_up_business_on_a_read_line_is_dropped_rule_38(monkeypatch):
+    case = json.loads((ROOT / "evals/tax/cases/untocaesar-hoh-blind-two-dependents.json").read_text())
+
+    def model(msgs, kw, case):
+        fmt = kw.get("fmt") or {}
+        if "kinds" in fmt.get("properties", {}):
+            return {"kinds": ["business"]}
+        if set(X.schema_for("business")["properties"]) == set(fmt.get("properties", {})):
+            return {"other": "12"}
+        return perfect(msgs, kw, case)
+    lines, info = run_with(model, case, monkeypatch)
+    assert judged(case, lines, info)["pass"], info["facts"].get("unsupported_documents")

@@ -329,7 +329,10 @@ not. Rules 8 to 12 trade coverage for that.
     explains a total (`41,800.00 (the two 1099-NECs plus 800.00 ...)`). A business reading also
     needs a business word in the line (business, self-employed, freelance, side job, gig,
     consulting, contractor, Schedule C, 1099-NEC, gross receipts, revenue, customers, clients,
-    sell, sold, sales), and the label `other` must be the whole word (`mother` is not one). The
+    sell, sold, sales), and the label `other` must be the whole word (`mother` is not one). A
+    business with no business words is an invention (rule 19): on a line whose amounts are all
+    read elsewhere it is dropped with no stop; on the 8B run a business made up on a dependent's
+    line had stopped `untocaesar-hoh-blind-two-dependents`. The
     shipped tools run the same check at `tax_compute`. `evals/harness/misfile_all.py` found the
     holes: every misfile on the hand cases, one at a time, gave 7 silent wrongs in 3,975 runs (a
     mortgage filed also as a business interest, `12 months` filed as a business expense, 6,000
@@ -462,5 +465,5 @@ not. Rules 8 to 12 trade coverage for that.
 | amount_use payments federal_estimated 7500 against `... 1,500.00 each quarter (6,000.00 total) ...` | problem |
 | amount_use business gross_receipts 42600 against `41,800.00 (the two 1099-NECs plus 800.00 ...)` | problem |
 | amount_use deductions charity_cash 984 against four `246` gifts | no problem |
-| label business interest_mortgage 9000 against `1098 mortgage interest 9,000.00.` | dropped: the text names no business |
+| label business interest_mortgage 9000 against `1098 mortgage interest 9,000.00.` | dropped: a business is not in the text (an invention, rule 19) |
 | unread_amounts nothing against `I teach and spent 78 of my own money on classroom supplies in 2025.` | [78] |
