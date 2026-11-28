@@ -16,16 +16,19 @@ def judge(rec: dict, expected_outcome: str | None) -> dict:
     """One rule for every variant. pass: all scored lines right and the expected outcome (a case the
     engine must refuse has to stop for a person). silent_wrong: the run answered confidently (a
     prepared return, or bare numbers from the no-tools baseline) and was wrong or should have
-    refused. safe_stop: it stopped for a person or gave no answer when a return was expected."""
+    refused. safe_stop: it stopped for a person or gave no answer when a return was expected. error: the
+    harness crashed on the case, counted apart from the other three."""
+    if (rec.get("info") or {}).get("exception"):  # a harness crash is not a model result
+        return {"pass": False, "silent_wrong": False, "safe_stop": False, "error": True}
     outcome = (rec.get("info") or {}).get("outcome")
     lines_ok = not rec.get("wrong")
     answered = outcome in CONFIDENT or (outcome is None and rec.get("right", 0) + len(rec.get("wrong") or {}) > 0
                                         and rec.get("variant") == "baseline")
     if expected_outcome == "needs_human":
         ok = lines_ok and outcome == "needs_human"
-        return {"pass": ok, "silent_wrong": answered, "safe_stop": False}
+        return {"pass": ok, "silent_wrong": answered, "safe_stop": False, "error": False}
     ok = lines_ok and outcome in CONFIDENT if rec.get("variant") != "baseline" else lines_ok
-    return {"pass": ok, "silent_wrong": answered and not ok, "safe_stop": not ok and not answered}
+    return {"pass": ok, "silent_wrong": answered and not ok, "safe_stop": not ok and not answered, "error": False}
 
 
 def expected_outcomes() -> dict:
@@ -56,6 +59,7 @@ def summarize(run_dir: Path) -> list[dict]:
                 "pass_rate": round(sum(j["pass"] for j in js) / len(rs), 3),
                 "silent_wrong": sum(j["silent_wrong"] for j in js),
                 "safe_stop": sum(j["safe_stop"] for j in js),
+                "errors": sum(j["error"] for j in js),
                 "line_accuracy": round(right / total, 3) if total else 0.0,
                 "median_seconds": sorted(r["seconds"] for r in rs)[len(rs) // 2],
             })
@@ -66,10 +70,10 @@ def summarize(run_dir: Path) -> list[dict]:
 def main():
     run_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "evals/runs"
     rows = summarize(run_dir)
-    print("| Model | Variant | Cases | Passed | Pass rate | Silent wrong | Safe stop | Line accuracy | Median s |")
-    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| Model | Variant | Cases | Passed | Pass rate | Silent wrong | Safe stop | Errors | Line accuracy | Median s |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for r in rows:
-        print(f"| {r['model']} | {r['variant']} | {r['cases']} | {r['passed']} | {r['pass_rate']:.0%} | {r['silent_wrong']} | {r['safe_stop']} | {r['line_accuracy']:.0%} | {r['median_seconds']} |")
+        print(f"| {r['model']} | {r['variant']} | {r['cases']} | {r['passed']} | {r['pass_rate']:.0%} | {r['silent_wrong']} | {r['safe_stop']} | {r['errors']} | {r['line_accuracy']:.0%} | {r['median_seconds']} |")
     (run_dir / "summary.json").write_text(json.dumps(rows, indent=1))
 
 

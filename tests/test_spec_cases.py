@@ -138,3 +138,62 @@ def test_required_fields_inside_lists_are_validation_errors_not_crashes():
     assert out["outcome"] == "invalid" and "contributions_529[0].amount: required" in out["errors"][0]
     out = compute(base(w2=[{"box1": 1000}], dependents=[{"name": "K"}]))
     assert out["outcome"] == "invalid" and "dependents[0].dob: required" in out["errors"][0]
+
+
+@pytest.mark.parametrize("w2", [
+    {"box1": 1000, "box12": [{"code": "D"}]},
+    {"box1": 1000, "box12": [{"amount": 50}]},
+    {"box1": 1000, "box12": [{"code": 7, "amount": 50}]},
+    {"box1": 1000, "box12": [{"code": "D", "amount": "50"}]},
+    {"box1": float("nan")},
+    {"box1": float("inf")},
+    {"box1": 1e300},
+])
+def test_case14_broken_numbers_and_box12_are_invalid_not_crashes(w2):
+    out = compute(base(w2=[w2]))
+    assert out["outcome"] == "invalid", out
+    assert any("w2[0].box1" in e for e in out["errors"]), out["errors"]
+
+
+def test_case15_compute_never_raises_on_broken_facts():
+    import json
+    import random
+    from pathlib import Path
+
+    from assist.finance.taxes import facts as F
+
+    root = Path(__file__).resolve().parents[1] / "evals/tax/cases"
+    sets = [json.loads(p.read_text())["facts"] for p in sorted(root.glob("*.json"))]
+    junk = [None, "", "abc", -5, 0, 3.5, 1e12, 1e300, float("nan"), float("inf"), True, [], {}, [{}],
+            "2025-13-45", [{"code": "D"}], [{"amount": 5}], [{"code": 7, "amount": 5}],
+            [{"beneficiary": "A", "amount": "x"}]]
+
+    def break_once(f, rng):
+        node, spec = f, F.TOP
+        while isinstance(node, (dict, list)):
+            if isinstance(spec, list):
+                if not isinstance(node, list) or not node:
+                    return
+                node, spec = rng.choice(node), spec[0]
+                continue
+            if not isinstance(spec, dict) or not isinstance(node, dict):
+                return
+            k = rng.choice(list(spec))
+            if k in node and isinstance(node[k], (dict, list)) and rng.random() < 0.6:
+                node, spec = node[k], spec[k]
+                continue
+            if k in node and rng.random() < 0.5:
+                del node[k]
+            else:
+                node[k] = rng.choice(junk)
+            return
+
+    rng = random.Random(15)
+    for n in range(3000):
+        f = json.loads(json.dumps(rng.choice(sets)))
+        for _ in range(rng.randint(1, 4)):
+            break_once(f, rng)
+        try:
+            compute(f)
+        except Exception as e:  # noqa: BLE001
+            raise AssertionError(f"break {n} raised {type(e).__name__}: {e}\n{json.dumps(f, default=str)[:400]}")

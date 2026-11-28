@@ -368,3 +368,24 @@ def test_a_made_up_business_on_a_read_line_is_dropped_rule_38(monkeypatch):
         return perfect(msgs, kw, case)
     lines, info = run_with(model, case, monkeypatch)
     assert judged(case, lines, info)["pass"], info["facts"].get("unsupported_documents")
+
+
+def test_a_harness_crash_is_an_error_not_a_model_result():
+    case = json.loads((ROOT / "evals/tax/cases/single-w2-low.json").read_text())
+    for variant in ("baseline", "v3"):
+        rec = {"variant": variant, **H.score({}, case), "info": {"exception": "URLError: refused"}}
+        assert R.judge(rec, None) == {"pass": False, "silent_wrong": False, "safe_stop": False, "error": True}
+
+
+def test_an_unreachable_model_server_writes_no_record_and_exits_3(tmp_path, monkeypatch):
+    import subprocess
+    env = {**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")}
+    code = ("import runpy, sys; sys.argv = sys.argv[1:]; import urllib.request as u; "
+            "orig = u.Request; u.Request = lambda url, *a, **k: orig('http://127.0.0.1:9/api/chat', *a, **k); "
+            "runpy.run_path(sys.argv[0], run_name='__main__')")
+    p = subprocess.run([sys.executable, "-c", code, str(ROOT / "evals/harness/run.py"), "--model", "m", "--variant", "v2",
+                        "--cases", str(ROOT / "evals/tax/cases"), "--only", "single-w2-low", "--out", str(tmp_path)],
+                       env=env, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 3, p.stderr
+    assert "unreachable" in p.stderr
+    assert all(not f.read_text().strip() for f in tmp_path.glob("*.jsonl"))

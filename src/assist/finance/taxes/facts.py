@@ -14,6 +14,7 @@ BOOL = "bool"
 STR = "string"
 DATE = "date YYYY-MM-DD"
 INT = "integer"
+LIMIT = 10**12  # SPEC-taxes rule 4: a number must be finite and under this size
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 OWNERS = ("taxpayer", "spouse")
@@ -114,9 +115,13 @@ def _check(value, spec, path, errors):
     elif spec == NUM:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             errors.append(f"{path}: expected a number (no $ or commas), got {value!r}")
+        elif not -LIMIT < value < LIMIT:  # also false for NaN
+            errors.append(f"{path}: expected a finite number under {LIMIT:,}, got {value!r}")
     elif spec == INT:
         if isinstance(value, bool) or not isinstance(value, int):
             errors.append(f"{path}: expected a whole number, got {value!r}")
+        elif not -LIMIT < value < LIMIT:
+            errors.append(f"{path}: expected a whole number under {LIMIT:,}, got {value!r}")
     elif spec == BOOL:
         if not isinstance(value, bool):
             errors.append(f"{path}: expected true or false, got {value!r}")
@@ -130,9 +135,12 @@ def _check(value, spec, path, errors):
             errors.append(f"{path}: expected text, got {value!r}")
     elif spec.startswith("list of"):
         if not isinstance(value, list) or not all(
-            isinstance(x, dict) and set(x) <= {"code", "amount"} for x in value
+            isinstance(x, dict) and set(x) == {"code", "amount"} and isinstance(x["code"], str) for x in value
         ):
-            errors.append(f"{path}: expected a list of {{code, amount}} objects")
+            errors.append(f"{path}: expected a list of {{code, amount}} objects, each with both keys")
+            return
+        for i, x in enumerate(value):
+            _check(x["amount"], NUM, f"{path}[{i}].amount", errors)
 
 
 def validate(facts: dict) -> list[str]:

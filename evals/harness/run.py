@@ -22,6 +22,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -371,7 +372,10 @@ def main():
                     lines, info = run_tools(a.model, case, guided=True, shipped=True)
                 else:
                     lines, info = run_tools(a.model, case, guided=a.variant == "v1")
-            except Exception as e:  # a crashed or timed-out call scores as a failure, not a stop
+            except (urllib.error.URLError, ConnectionError) as e:  # server down: no record, so a resume retries
+                print(f"{case['id']}: model server unreachable ({type(e).__name__}: {e}); stopping", file=sys.stderr)
+                sys.exit(3)
+            except Exception as e:  # a crashed or timed-out call: judged as an error, apart from the model results
                 lines, info = {}, {"exception": f"{type(e).__name__}: {e}"}
             s = score(lines, case)
             rec = {"id": case["id"], "model": a.model, "variant": a.variant, "seconds": round(time.time() - t0, 1), **s, "info": info}

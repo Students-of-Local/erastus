@@ -25,6 +25,12 @@ lst.owed, whole dollars, exact. `evals/harness/report.py` judges every run with 
 | pass | All twelve lines right, and the expected outcome: a return the engine must refuse has to stop for a person. |
 | silent wrong | The run answered confidently (a prepared return, or bare numbers from the no-tools baseline) and was wrong, or should have refused. This is the number that must be zero. |
 | safe stop | The run stopped for a person, or gave no answer, when a return was expected. Costly, not harmful. |
+| error | The harness crashed on this case (an exception in run.py). Counted apart from the other three and fixed, never scored as a model result. |
+
+When the model server cannot be reached, run.py writes no record and exits 3, and
+`scripts/eval-plan.sh` stops, so a resumed run retries those cases. On 2026-11-28 the kernel
+OOM killer stopped Ollama while it loaded the 24B model beside a 5 GB virtual machine; before
+this rule, every later case was written as a failure in 0.0 seconds.
 
 ## Variants
 

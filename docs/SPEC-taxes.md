@@ -16,6 +16,10 @@ reviews and files.
    into one line are added with cents and rounded once.
 4. Facts are strict. An unknown key, an unknown document type, or a value of the wrong type is
    an error the tool returns to the model with the expected shape. It is never guessed.
+   A number must be finite and under 1,000,000,000,000 in size (no NaN, no infinity, no 1e300).
+   Each W-2 box 12 entry needs both `code` (text) and `amount` (a number). `compute` never
+   raises on facts that pass `validate`; a crash is a bug, and `tests/test_spec_cases.py`
+   fuzzes it with broken facts to prove it.
 5. Situations outside coverage produce a `refuse` flag with a citation and the outcome
    `needs_human`. Partial coverage produces a `review` flag (low confidence) and the outcome
    `prepared_with_flags`. The model must show every flag to the person.
@@ -78,3 +82,5 @@ boxes they can see:
 | 11 | OpenTaxSolver 2025 v23.07 on our synthetic cases | every shared federal and PA-40 line equal |
 | 12 | IRS Pub 4491 (Rev. 10-2025) and Pub 596/970 worked examples in scope | the published answer |
 | 13 | Any tool call that would e-file | no such tool exists |
+| 14 | A W-2 box 12 entry `{"code": "D"}` with box 16 blank, or an amount of NaN, infinity or 1e300 | outcome `invalid` with an error naming the field, never an exception |
+| 15 | 40,000 random breaks of the 36 eval cases' facts (keys deleted, keys added with odd values) | `compute` returns a result every time and never raises |
