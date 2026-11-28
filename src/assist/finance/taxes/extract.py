@@ -127,7 +127,8 @@ def _num(v, whole: bool):
         return None
     if isinstance(v, (int, float)):
         return int(v) if whole and float(v).is_integer() else (None if whole else v)
-    s = re.sub(r"[\s$,]", "", str(v))
+    unit = re.fullmatch(r"\s*(\$?[\d,]+(?:\.\d+)?)\s+[A-Za-z][A-Za-z ]{0,20}", str(v))  # rule 25: "12 months"
+    s = re.sub(r"[\s$,]", "", unit.group(1) if unit else str(v))
     if not _NUMBER.fullmatch(s):
         return None
     if whole:
@@ -248,6 +249,7 @@ _MONEY_SHAPED_TOKEN = re.compile(r"\$\d[\d,]*(?:\.\d{2})?|\b\d{1,3}(?:,\d{3})+(?
 _ANY_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2},? \d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
 _PER_PERIOD = re.compile(r"^\W{0,3}(?:each|per|every|a (?:month|week|quarter)|monthly|weekly|quarterly|biweekly)\b", re.I)
 _EXPLAINED = re.compile(r"(\$?\d[\d,]*(?:\.\d{2})?)\s*\(((?:the|including|includes|of which)\b[^)]*)\)", re.I)
+_BARE_YEAR = re.compile(r"(?<![\d$,.])(?:19|20)\d\d(?![\d,]|\.\d)")
 _NO_SSN = re.compile(r"\bno ssn|without an? ssn|\bitin\b|(?:does not|doesn't|don't|do not) have an? ssn")
 _STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status)\b", re.I)
 _PLACE = re.compile(r"\b(?:live|lives|living|work|works|working)(?: and work| and live)?(?: from home)? in (?:the )?([A-Z][\w .'-]*?)(?=[,.;]|\s+(?:and|all|for|since|but)\b|$)")
@@ -385,7 +387,7 @@ _BAD = object()
 def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
     """Rule 9. Returns the object with unsupported values removed, and the problems."""
     problems: list[str] = []
-    plain = _ANY_DATE.sub(" ", line)  # digits inside a date are never amounts
+    plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))  # digits inside a date or a bare year are never amounts (rule 25)
     allowed = set(round(a, 2) for a in money_amounts(plain)) | _sums(money_amounts(" ".join(m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain))))
     low = line.lower()
 
@@ -665,8 +667,8 @@ def residence_problem(line: str) -> str | None:
 
 
 def has_amounts(line: str) -> bool:
-    """A line with a digit outside its dates may hold an amount for a model to read."""
-    return bool(re.search(r"\d", _ANY_DATE.sub(" ", line)))
+    """A line with a digit outside its dates and bare years may hold an amount for a model to read."""
+    return bool(re.search(r"\d", _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))))
 
 
 # ---------------------------------------------------------------- rule 20: labels

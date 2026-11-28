@@ -213,6 +213,13 @@ not. Rules 8 to 12 trade coverage for that.
     - A 0 the model gives for any other number field is absent, not a problem: 0 is the engine's
       default. On the same run, zeros for unstated deductions stopped `itemized-mfj-salt`.
 
+25. A bare year (19xx or 20xx with no `$`, comma group or cents) is never an amount: it does not
+    make a line hold amounts (`has_amounts`, so "both born in 1991" skips the classifier), and a
+    model may not use it as a number (rule 9). On the 8B run a model read "in 2025" as a local
+    estimated payment, and on both runs about-me lines with bare years were sent to the
+    classifier, and the inventions that came back stopped returns that were otherwise right. A
+    number string with a short unit after it ("12 months") is read as that number.
+
 ## Cases
 
 | Input | Expected |
@@ -294,3 +301,7 @@ not. Rules 8 to 12 trade coverage for that.
 | verify f1098t_notes aotc_years_claimed 0 against `1098-T from X (me): box 1 5,000.00.` | absent |
 | verify dependents months_lived 6 against `Cal, my son, born March 3, 2014.` | dependent dropped, problem |
 | verify deductions student_loan_interest 0 against any line | absent, no problem |
+| has_amounts `Married filing jointly, both born in 1991 (me April 12, 1991; my husband August 20, 1991).` | false |
+| verify payments local_estimated_taxpayer 2025 against `I spent $340 on classroom supplies in 2025.` | dropped, problem |
+| verify payments federal_estimated 2025 against `I paid $2025 in federal estimated tax.` | kept |
+| coerce dependents months_lived `"12 months"` | 12 |

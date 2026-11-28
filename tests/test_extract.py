@@ -388,3 +388,11 @@ def test_rule_24_counts_zeros_and_graduate():
     out, problems = verify("dependents", {"dependents": [{"name": "Cal", "dob": "2014-03-03", "months_lived": 6}]}, "Cal, my son, born March 3, 2014.")
     assert out == {} and problems
     assert verify("deductions", {"student_loan_interest": 0.0, "charity_cash": 3100.0}, "We gave 3,100.00 to our church.") == ({"charity_cash": 3100.0}, [])
+
+
+def test_bare_years_are_not_amounts_rule_25():
+    assert not has_amounts("Married filing jointly, both born in 1991 (me April 12, 1991; my husband August 20, 1991).")
+    assert has_amounts("I spent $340 on supplies in 2025.")
+    assert verify("payments", {"local_estimated_taxpayer": 2025.0}, "I spent $340 on classroom supplies in 2025.")[0] == {}
+    assert verify("payments", {"federal_estimated": 2025.0}, "I paid $2025 in federal estimated tax.")[0] == {"federal_estimated": 2025.0}
+    assert coerce("dependents", {"dependents": [{"name": "Cal", "months_lived": "12 months"}]})[0] == {"dependents": [{"name": "Cal", "months_lived": 12}]}
