@@ -73,7 +73,7 @@ five ways to list children, four date styles (`March 3, 2014`, `Mar 3, 2014`, `2
 the engine run on the case's facts; the engine itself is checked against OpenTaxSolver and IRS
 examples, so these cases test reading, not arithmetic.
 
-`evals/harness/stress.py START COUNT` runs the v3 pipeline on each case with ten stand-in models:
+`evals/harness/stress.py START COUNT` runs the v3 pipeline on each case with eleven stand-in models:
 
 | Stand-in | What it does | Must |
 | --- | --- | --- |
@@ -87,14 +87,36 @@ examples, so these cases test reading, not arithmetic.
 | status_flipper | Single for married and the reverse | never silent wrong |
 | notes_skipper | 1098-T notes left out, AOTC years 0 | never silent wrong |
 | fuzzer | Perfect, then one value misread at random: a digit, a factor of ten, a near amount, a shifted date, a wrong choice | never silent wrong |
+| misfiler | Perfect, then one amount from the text (or a sum of two) filed under a random field of a free-text kind | never silent wrong |
 
 The first 200 generated cases found 221 failures that the 36 hand cases had passed, among them
 seven silent wrongs from the perfect reader: a child whose birth date was written `1/26/2009` was
 dropped with no stop. Each failure was traced to a reading rule and fixed (SPEC-extract rules 28
-to 33), with a test that fails when the rule is turned off. `tests/test_generated_cases.py` keeps
+to 37), with a test that fails when the rule is turned off. `tests/test_generated_cases.py` keeps
 120 generated cases in the suite.
 
-RESULTS_SCALE
+Result on commit 58d8bca, seeds 0 to 29,999 (`evals/runs/stress/final-30000.json`): 330,000
+runs, 0 failures. The perfect and kind_flipper readers passed all 30,000; no stand-in gave a
+silent wrong. With no failures in 30,000 cases, the 95% upper bound on the silent wrong rate is
+3/30,000 = 0.01% for each stand-in. Passes by stand-in (a pass is a right return; the rest
+stopped for a person):
+
+| Stand-in | Passed of 30,000 | Silent wrongs |
+| --- | --- | --- |
+| perfect | 30,000 | 0 |
+| kind_flipper | 30,000 | 0 |
+| swapper | 30,000 | 0 |
+| notes_skipper | 30,000 | 0 |
+| misfiler | 24,219 | 0 |
+| dropper | 24,173 | 0 |
+| confuser | 12,145 | 0 |
+| fuzzer | 9,502 | 0 |
+| empty, liar, status_flipper | 0 | 0 |
+
+Rule 37 (code reads a plainly labeled line the model missed) raised passes with no new silent
+wrong: on seeds 0 to 2,999, swapper 2,658 to 3,000, dropper 2,095 to 2,372, misfiler 2,158 to
+2,447, fuzzer 922 to 952. Its first run found one silent wrong (`supplies 529` read as the form
+number 529, so no check saw the amount); rule 32 now counts it, and the rerun had none.
 
 What this shows and what it does not: it shows the code never lets a wrong reading through for
 these wordings and these kinds of misreading. It does not show a real model reads well; that is
