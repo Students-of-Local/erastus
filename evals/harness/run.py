@@ -303,6 +303,11 @@ def run_v3(model, case):
                                + ". Put each one under the field its label names.")
             if (len(X.unread_amounts([o for _, o in again[0]], line)), len(again[1])) < (len(left), len(line_problems)):
                 free, line_problems, notes = again
+        if line_problems and kinds:  # rule 37: a plainly labeled line the model could not read
+            code = X.code_reading(line)
+            if code and X.agrees(code, free):
+                free, line_problems = [code], []
+                notes.append({"line": line[:60], "kind": code[0], "by": "code", "problems": []})
         got += free
         log += notes
         unread += [X.unreadable(f"{p}: {line}") for p in line_problems]

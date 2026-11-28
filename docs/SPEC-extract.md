@@ -251,17 +251,27 @@ not. Rules 8 to 12 trade coverage for that.
 30. Counts are stated. `months_lived` and `aotc_years_claimed` are kept only when the text gives
     that number, in digits or words (`12`, `twelve`, `all year` for 12; `once`, `twice`); 0 AOTC
     years also when the text says the credit was never claimed. A count the text words but does not
-    match is a problem: a misread 7 for "never claimed" took away the AOTC.
+    match is a problem: a misread 7 for "never claimed" took away the AOTC. A digit counts only
+    with its unit after it (months for `months_lived`; years, times, before or earlier for AOTC
+    years), and dates and bare years are removed first, so `December 2` is not 2 months.
 31. A label right after an amount, joined by on, for, in or toward (`337 on advertising`), names
     that amount's field ahead of a label earlier in the sentence.
 32. Small amounts count. Rule 10 also counts a plain one or two digit number that sits next to a
     money label (`advertising 70`, `70 of classroom supplies`). Ages and counts (`ages 10 and 8`,
     `12 months`) are not amounts. Sums for rules 9 and 10 count repeated amounts (four quarterly
-    `246` add up to `984`) and plain three digit amounts.
+    `246` add up to `984`) and plain three digit amounts. A comma after a plain amount ends it
+    (`Church 500, church 300.` has two amounts). A form number (1040, 1098, 1099, 529 and the
+    like) is skipped only beside a form word (`1098 mortgage interest`, `a 529 plan`, `PA 529`,
+    `my 1098 shows`); `supplies 529;` and `I gave 529 to church` are amounts. Rule 37's code
+    reading found `supplies 529` going unread on a generated case. Coverage counts each amount as many
+    times as the line writes it: two `500` gifts need two read values (or one 1000), so a model
+    that drops one of two equal amounts stops.
 33. Whose amount it is. A PA 529 contribution belongs to the spouse when a spouse word stands
     between the amount before it (or the sentence start) and it, and to me otherwise; a model
     answer that differs is dropped with a problem. A spouse's business needs a spouse word in the
-    line. The shipped `tax_add_529` returns an error for the same mismatch.
+    line. The shipped `tax_add_529` returns an error for the same mismatch. A deductions,
+    payments or pa field that ends in `_spouse` or `_taxpayer` follows the same words: the field
+    must name the person the words give, or it is dropped with a problem.
     Rule 16 reads the spouse's birth date the same way: the date whose nearest person word since the
     date before it is spouse, husband or wife (`My wife and I file a joint return. I was born ...
     and my wife was born ...`), falling back to the first date after a spouse word.
@@ -275,6 +285,41 @@ not. Rules 8 to 12 trade coverage for that.
     added, or the words name a child or relative and no dependent was added (rule 29). The 1098-T
     answers to `tax_read_document` (`aotc_years_claimed`, `completed_four_years`, `felony_drug`)
     require `answers`, checked by rule 30.
+
+35. A sum is labeled by its parts. When a read value is a sum of amounts in the line (rule 9),
+    the field's label must sit on every amount in that sum. A church gift and a payment on one
+    line never add up to one charity figure.
+36. Payment labels need a payment word. `federal_estimated` needs federal or IRS followed within
+    a few words by estimated, payment or quarter (or `estimated federal`, `1040-ES`); `pa_estimated`
+    the same with PA, Pennsylvania or state; the local fields with local, EIT, Berkheimer or earned
+    income tax. `pa_prior_credit` needs overpayment, applied from or carried over. A bare
+    `Pennsylvania` or `federal` elsewhere in the sentence (a Pennsylvania employer, federal
+    withholding) labels nothing. The misfiler stand-in found both holes.
+37. Code reads a plainly labeled line itself. When the model's reading of a free-text line still
+    has a problem after its retries (rules 11 and 21), `code_reading(line)` builds a reading from
+    the labels alone, and the line uses it only when all of these hold:
+    1. The line is not an about-me line (rule 28) and writes no amount in words (rule 19).
+    2. No sentence that holds an amount has a parenthesis, a question mark, a year other than
+       2025, or a guard word: not, no, never, n't, without, but, except, instead, if, unless,
+       would, might, maybe, plan, expect, next, last, about, around, roughly, approximately,
+       reimburse, refund, total, totaling, of which, including, includes, plus, minus, less,
+       combined, altogether, in all, each, per, every, a month, a week, a quarter, monthly,
+       weekly, quarterly.
+    3. Exactly one kind of deductions, payments, pa and business gives every amount in the line
+       (money-shaped, plain and small, rule 32) a label (rule 20's nearest label, rule 31) that
+       names exactly one field of that kind. A `_taxpayer` and `_spouse` pair counts as one field,
+       and rule 33's words pick the person.
+    4. No field gets two amounts. The reading never uses `contributions_529`, `business_miles`,
+       `home_office_sqft` or `owner`. A business reading needs a gross receipts amount, and a
+       business line with a spouse word gives up.
+    5. The reading passes every check a model reading passes (rules 5, 9, 10, 20, 33, 35, 36),
+       with nothing unread.
+    6. Every value the model read for that line and kept after the checks equals the code's value
+       for the same field, and the model kept nothing under another kind.
+    Otherwise the line stops for a person as before. The shipped tools do not fill values from
+    `code_reading`; an error from `tax_set_deductions`, `tax_set_payments`, `tax_set_pa` or
+    `tax_add_business` ends with the code's reading when there is one, so the model can call again
+    with it, and that call is checked like any other.
 
 ## Cases
 
@@ -381,3 +426,21 @@ not. Rules 8 to 12 trade coverage for that.
 | same, right dates; add Sam 2015-07-23 only; tax_compute | needs_human: Ivy, born 2019-02-02, was not added |
 | tax_add_dependent Sam 2015-07-24, or Samuel 2015-07-23 | error |
 | tax_read_document 1098-T with aotc_years_claimed 7, answers `I've never claimed an education credit.` | error |
+| count_stated months_lived against `Ivy was born December 2, 2019 and lived with us.` | not stated (2 is a date) |
+| unread_amounts one 500 against `I gave 500 to church and 500 to the food bank.` | [500] |
+| label deductions charity_cash 1500 against `I gave 1,000 to church. I paid 500 in federal estimated tax.` | dropped, problem (500 has no charity label) |
+| label payments pa_estimated 800 against `My Pennsylvania employer withheld tax and I paid 800 in local estimated tax.` | dropped, problem |
+| owner payments local_estimated_spouse 500 against `I paid local estimated tax of 500.00 and my husband paid 300.00.` | dropped, problem |
+| code_reading `I spent $340 of my own money on classroom supplies in 2025 and have the receipts.` | deductions educator_expenses_taxpayer 340 |
+| code_reading `Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. Cash gifts to charity 2,000.00.` | deductions real_estate_tax 38500, mortgage_interest 9000, charity_cash 2000 |
+| code_reading `... Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00. ...` | business gross_receipts 2400, supplies 3900, advertising 400 |
+| code_reading `I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00.` | none (each, parenthesis, total) |
+| code_reading `I spent 300 on classroom supplies but the school reimbursed me.` | none (but, reimbursed) |
+| code_reading `I gave 500 to church and paid 800 in federal estimated tax.` | none (two kinds) |
+| code_reading `My wife spent 250 on classroom supplies.` | deductions educator_expenses_spouse 250 |
+| code_reading `Church 500, church 300.` | none (two amounts for one field) |
+| code_reading `PA 529: I put 2,000.00 into Rose's account.` | none (529 is never code read) |
+| run_v3 with a model that reads nothing, on single-w2-mid-educator | prepared return, educator expense 300 (the cap) |
+| run_v3 where the model kept charity_cash 400 and the code reads charity_cash 500 | stop |
+| unread_amounts nothing against `Side business: revenue 1,684.00; supplies 529; ads $342.00.` | [1684, 529, 342] |
+| unread_amounts nothing against `I got two 1099 forms.` | none |

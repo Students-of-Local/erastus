@@ -189,6 +189,21 @@ def _pieces(tool: str, args: dict) -> list[tuple[str, dict]]:
             ("pa", {_PA_KEYS[k]: v for k, v in vals.items() if k in _PA_KEYS})]
 
 
+def _code_hint(source: str) -> str:
+    """docs/SPEC-extract.md rule 37: the reading the labels alone give, offered and never recorded."""
+    reading = X.code_reading(source)
+    if not reading:
+        return ""
+    kind, obj = reading
+    if kind == "pa":
+        back = {v: k for k, v in _PA_KEYS.items()}
+        if not all(k in back for k in obj):
+            return ""
+        obj = {back[k]: v for k, v in obj.items()}
+    tool = {"deductions": "tax_set_deductions", "payments": "tax_set_payments", "pa": "tax_set_payments", "business": "tax_add_business"}[kind]
+    return " By its labels the text reads as " + tool + " " + ", ".join(f"{k}={v:g}" for k, v in obj.items()) + "."
+
+
 def _from_text(tool: str, handler):
     """docs/SPEC-extract.md rule 22: amounts a model enters come with the text they come from, and
     are checked against it as v3 checks them (rules 9 and 20). Coverage (rule 10) runs at tax_compute."""
@@ -209,7 +224,7 @@ def _from_text(tool: str, handler):
             problems += p1 + p2 + p3 + p4
             used.append(kept)
         if problems:
-            return {"error": "; ".join(problems) + ". Pass only amounts the text states, each under the field its label names."}
+            return {"error": "; ".join(problems) + ". Pass only amounts the text states, each under the field its label names." + _code_hint(source)}
         out = handler(a, session)
         if "error" not in out:
             session.setdefault("tax_texts", []).append({"text": source, "used": used})

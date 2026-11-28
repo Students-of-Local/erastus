@@ -522,3 +522,82 @@ def test_1098t_answers_are_checked_rule_34():
     assert "error" in read({"text": form, "aotc_years_claimed": 7, "answers": "I've never claimed an education credit."}, s)
     assert read({"text": form, "aotc_years_claimed": 1, "answers": "I claimed it once, in 2024."}, s)["ok"]
     assert s["tax_facts"]["f1098t"][0]["aotc_years_claimed"] == 1
+
+
+def test_payment_labels_need_a_payment_word_rule_36():
+    from assist.finance.taxes.extract import label_problems, verify
+    salt = "Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. Cash gifts to charity 2,000.00."
+    for kind, obj, line in [("payments", {"pa_estimated": 38500}, salt),
+                            ("payments", {"federal_estimated": 2000}, "I paid 2,000.00 in federal student loan interest."),
+                            ("deductions", {"charity_cash": 4280}, "IRS estimated payments: $1,070.00 in April, 1,070 in June, 1,070.00 in September and $1,070 in January.")]:
+        o, p = verify(kind, obj, line)
+        o, p2 = label_problems(kind, o, line)
+        assert o == {} and p + p2, (kind, obj)
+    est = "IRS estimated payments: $1,070.00 in April, 1,070 in June, 1,070.00 in September and $1,070 in January."
+    assert label_problems("payments", {"federal_estimated": 4280}, est) == ({"federal_estimated": 4280}, [])
+    assert label_problems("payments", {"local_estimated_taxpayer": 500}, "I paid local estimated tax of 500.00.")[1] == []
+
+
+def test_mine_or_my_spouses_field_rule_33():
+    from assist.finance.taxes.extract import owner_problems
+    line = "I paid local estimated tax of 500.00 and my husband paid 300.00."
+    assert owner_problems("payments", {"local_estimated_taxpayer": 500, "local_estimated_spouse": 300}, line)[1] == []
+    obj, problems = owner_problems("payments", {"local_estimated_spouse": 500, "local_estimated_taxpayer": 300}, line)
+    assert obj == {} and len(problems) == 2
+
+
+def test_spec_rows_rules_30_32_33_35_36():
+    from assist.finance.taxes import extract as X
+    assert not X.count_stated("months_lived", 2, "ivy was born december 2, 2019 and lived with us.")
+    two = "I gave 500 to church and 500 to the food bank."
+    assert X.unread_amounts([{"charity_cash": 500}], two) == [500]
+    assert X.unread_amounts([{"charity_cash": 1000}], two) == []
+    assert X.label_problems("deductions", {"charity_cash": 1500}, "I gave 1,000 to church. I paid 500 in federal estimated tax.")[0] == {}
+    assert X.label_problems("payments", {"pa_estimated": 800}, "My Pennsylvania employer withheld tax and I paid 800 in local estimated tax.")[0] == {}
+
+
+def test_code_reads_a_plainly_labeled_line_rule_37():
+    from assist.finance.taxes.extract import agrees, code_reading
+    assert code_reading("I spent $340 of my own money on classroom supplies in 2025 and have the receipts.") == ("deductions", {"educator_expenses_taxpayer": 340})
+    assert code_reading("Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. "
+                        "Cash gifts to charity 2,000.00.") == ("deductions", {"real_estate_tax": 38500, "mortgage_interest": 9000, "charity_cash": 2000})
+    assert code_reading("I started selling handmade furniture on the side in 2025. Gross receipts 2,400.00. Expenses: supplies 3,900.00, "
+                        "advertising 400.00. All money I put in is at risk and I run it to make a profit.") == ("business", {"gross_receipts": 2400, "supplies": 3900, "advertising": 400})
+    assert code_reading("My wife spent 250 on classroom supplies.") == ("deductions", {"educator_expenses_spouse": 250})
+    for line in ["I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total) and local estimated tax of 500.00.",
+                 "I spent 300 on classroom supplies but the school reimbursed me.",
+                 "I gave 500 to church and paid 800 in federal estimated tax.",
+                 "Church 500, church 300.",
+                 "PA 529: I put 2,000.00 into Rose's account.",
+                 "I drove 3,200 business miles. Gross receipts 9,000.00.",
+                 "My husband sells crafts: gross receipts 2,000.00, supplies 300.00.",
+                 "In 2024 I gave 500 to church.",
+                 "I gave five hundred to church and 200 to the food bank."]:
+        assert code_reading(line) is None, line
+    reading = ("deductions", {"charity_cash": 500})
+    assert agrees(reading, []) and agrees(reading, [("deductions", {"charity_cash": 500})])
+    assert not agrees(reading, [("deductions", {"charity_cash": 400})])
+    assert not agrees(reading, [("payments", {"federal_estimated": 500})])
+
+
+def test_plain_amount_before_a_comma_counts_rule_32():
+    from assist.finance.taxes.extract import unread_amounts
+    assert unread_amounts([], "Church 500, church 300.") == [500, 300]
+    assert unread_amounts([], "I gave 12,345.00 in all.") == [12345]
+
+
+def test_form_numbers_only_beside_form_words_rule_32():
+    from assist.finance.taxes.extract import unread_amounts
+    assert unread_amounts([], "Side business: revenue 1,684.00; supplies 529; ads $342.00.") == [1684, 529, 342]
+    assert unread_amounts([], "I gave 529 to church.") == [529]
+    for line in ["I got two 1099 forms.", "I file a 1040 every year.", "Form 709 was filed.", "1098 mortgage interest statement"]:
+        assert unread_amounts([], line) == [], line
+
+
+def test_shipped_errors_offer_the_code_reading_rule_37():
+    from assist.finance.taxes import tools as T
+    tool = next(t for t in T.TOOLS if t.name == "tax_set_deductions")
+    session: dict = {}
+    out = tool.handler({"charity_cash": 340, "text": "I spent $340 of my own money on classroom supplies in 2025 and have the receipts."}, session)
+    assert out["error"].endswith("By its labels the text reads as tax_set_deductions educator_expenses_taxpayer=340.")
+    assert "deductions" not in (session.get("facts") or {})

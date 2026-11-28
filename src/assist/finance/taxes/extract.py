@@ -7,6 +7,7 @@ number grammar cannot cut "31,250.00" off at the comma. Rule numbers refer to th
 
 from __future__ import annotations
 
+import collections
 import copy
 import functools
 import itertools
@@ -251,8 +252,20 @@ _ANY_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a
 _PER_PERIOD = re.compile(r"^\W{0,3}(?:each|per|every|a (?:month|week|quarter)|monthly|weekly|quarterly|biweekly)\b", re.I)
 _EXPLAINED = re.compile(r"(\$?\d[\d,]*(?:\.\d{2})?)\s*\(((?:the|including|includes|of which)\b[^)]*)\)", re.I)
 _BARE_YEAR = re.compile(r"(?<![\d$,.])(?:19|20)\d\d(?![\d,]|\.\d)")
-_PLAIN_AMOUNT = re.compile(r"(?<![\w$.,-])\d{3,}(?![\w,-]|\.\d)(?!\s*(?:months?|years?|days?|hours?|%|percent)\b)", re.I)
+_PLAIN_AMOUNT = re.compile(r"(?<![\w$.,-])\d{3,}(?![\w-]|,\d|\.\d)(?!\s*(?:months?|years?|days?|hours?|%|percent)\b)", re.I)
 _FORM_NUMBERS = {"1040", "1098", "1099", "8812", "8863", "8867", "709", "529"}
+
+
+def _form_number(plain: str, m: re.Match) -> bool:
+    """Rule 32: 1098 or 529 names a form or plan only beside a form word (`1098 mortgage interest`,
+    `a 529 plan`, `PA 529`); `supplies 529;` and `I gave 529 to church` are amounts."""
+    if m.group() not in _FORM_NUMBERS:
+        return False
+    after = re.match(r"\s*(?:-|s\b|plans?\b|accounts?\b|savings\b|college\b|statements?\b|forms?\b|mortgage\b|interest\b|tuition\b|returns?\b|es\b|from\b|shows?\b|says\b|lists?\b|reports?\b)", plain[m.end():], re.I)
+    before = re.search(r"\b(?:form|forms|pa|irs|schedule|the|a|an|my|our|his|her|their|one|two|three|this|that)\s+$", plain[max(0, m.start() - 12):m.start()], re.I)
+    return bool(after or before)
+
+
 _NO_SSN = re.compile(r"\bno ssn|without an? ssn|\bitin\b|(?:does not|doesn't|don't|do not) have an? ssn")
 _STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status|jointly|joint return|separately)\b", re.I)
 _PLACE = re.compile(r"\b(?:live|lives|living|work|works|working)(?: and work| and live)?(?: from home)? in (?:the )?([A-Z][\w .'-]*?)(?=[,.;]|\s+(?:and|all|for|since|but)\b|$)")
@@ -404,7 +417,9 @@ def count_stated(key: str, v, low: str) -> bool:
     if key == "aotc_years_claimed" and n == 0 and _NEVER.search(low):
         return True
     words = _COUNT_NAMES.get(n)
-    return bool(re.search(rf"(?<![\d.,]){n}(?![\d.,]\d)", low) or (words and re.search(rf"\b(?:{words})\b", low)))
+    plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", low))  # "December 2, 2019" is not a count of 2
+    unit = r"(?:full\s+)?months?" if key == "months_lived" else r"(?:years?|times?|before|earlier)"
+    return bool(re.search(rf"(?<![\d.,])\b{n}\s+{unit}\b", plain) or (words and re.search(rf"\b(?:{words})\b", plain)))
 
 
 def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
@@ -412,7 +427,7 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
     problems: list[str] = []
     plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))  # digits inside a date or a bare year are never amounts (rule 25)
     tokens = [m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain)]
-    tokens += [m.group() for m in _PLAIN_AMOUNT.finditer(plain) if m.group() not in _FORM_NUMBERS and not _MONEY_SHAPED_TOKEN.match(plain, m.start())]
+    tokens += [m.group() for m in _PLAIN_AMOUNT.finditer(plain) if not _form_number(plain, m) and not _MONEY_SHAPED_TOKEN.match(plain, m.start())]
     allowed = set(round(a, 2) for a in money_amounts(plain)) | _sums(money_amounts(" ".join(tokens)))
     low = line.lower()
 
@@ -487,6 +502,17 @@ def _numbers(v) -> set[float]:
     return set()
 
 
+def _number_list(v) -> list[float]:
+    """Every number value, repeats kept (rule 32: two equal amounts need two values)."""
+    if isinstance(v, dict):
+        return [x for y in v.values() for x in _number_list(y)]
+    if isinstance(v, list):
+        return [x for y in v for x in _number_list(y)]
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return [round(float(v), 2)]
+    return []
+
+
 def coverage(kind: str, obj: dict, line: str) -> list[str]:
     """Rule 10, the per-piece part: birth dates in an about_me line."""
     if kind != "about_me":
@@ -503,10 +529,16 @@ def unread_amounts(objs: list[dict], line: str) -> list[float]:
     plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))
     used = set().union(*(_numbers(o) for o in objs)) if objs else set()
     toks = sorted(list(_MONEY_SHAPED_TOKEN.finditer(plain)) + [m for m in _PLAIN_AMOUNT.finditer(plain)
-                  if m.group() not in _FORM_NUMBERS and not _MONEY_SHAPED_TOKEN.match(plain, m.start())], key=lambda m: m.start())
+                  if not _form_number(plain, m) and not _MONEY_SHAPED_TOKEN.match(plain, m.start())], key=lambda m: m.start())
     shaped = [round(float(m.group().replace("$", "").replace(",", "")), 2) for m in toks] + small_amounts(line)
     per = {a for a, m in zip(shaped, toks) if _PER_PERIOD.search(plain[m.end():m.end() + 20])}
-    left = [a for a in shaped if a not in used and a not in per]
+    want = collections.Counter(x for o in objs for x in _number_list(o))
+    left = []
+    for a in shaped:  # each written amount needs its own value: "supplies 133.00, advertising 133.00" is two
+        if want[a] > 0:
+            want[a] -= 1
+        elif a not in per:
+            left.append(a)
     for m in _EXPLAINED.finditer(plain):  # "41,800.00 (the two 1099-NECs plus 800.00 ...)" explains a used total
         if round(float(m.group(1).replace("$", "").replace(",", "")), 2) in used:
             inner = [round(float(t.group().replace("$", "").replace(",", "")), 2) for t in _MONEY_SHAPED_TOKEN.finditer(m.group(2))]
@@ -520,7 +552,7 @@ def unread_amounts(objs: list[dict], line: str) -> list[float]:
     return left
 
 
-_SMALL = r"(\$?\d{1,2}(?:\.\d\d)?)(?![\d,]|\.\d|\s*(?:months?|years?|days?|hours?|weeks?|%|percent|kids?|children|times)\b)"
+_SMALL = r"(\d{1,2})(?!\d|,\d|\.\d|\s*(?:months?|years?|days?|hours?|weeks?|%|percent|kids?|children|times)\b)"
 
 
 @functools.lru_cache(maxsize=1)
@@ -558,6 +590,16 @@ def owner_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
         obj = {**obj, "contributions_529": keep}
         if not keep:
             obj.pop("contributions_529")
+    if kind in ("deductions", "payments", "pa"):
+        for k in [k for k in obj if k.endswith(("_spouse", "_taxpayer")) and isinstance(obj[k], (int, float)) and not isinstance(obj[k], bool)]:
+            at = _amount_at(line, obj[k])
+            if at is None:
+                continue
+            s0 = max([m.end() for m in _MONEY_SHAPED_TOKEN.finditer(line, 0, at)] + [m.end() for m in _SENTENCE_END.finditer(line, 0, at)], default=0)
+            want = "spouse" if _SPOUSE_WORD.search(line[s0:at]) else "taxpayer"
+            if not k.endswith("_" + want):
+                problems.append(f"{kind}.{k}: {obj[k]:g} is {'my spouse' if want == 'spouse' else 'mine'} in the text, not {k.rsplit('_', 1)[1]}'s")
+                obj = {x: y for x, y in obj.items() if x != k}
     if kind == "business" and obj.get("owner") == "spouse" and not _SPOUSE_WORD.search(line):
         problems.append("business.owner: spouse is not in the text")
         obj = {k: v for k, v in obj.items() if k != "owner"}
@@ -804,9 +846,9 @@ _L = {
     "charity_cash": r"charit|donat|church|tithe|gifts? to", "charity_noncash": r"non-?cash|clothing|goods|furniture|household items",
     "student_loan_interest": r"student loan", "educator_expenses_taxpayer": r"classroom|teacher|educator",
     "educator_expenses_spouse": r"classroom|teacher|educator", "state_local_tax_paid_other": r"sales tax|state (?:and|or) local|state income tax",
-    "federal_estimated": r"federal|\birs\b|1040-?es", "federal_prior_overpayment": r"overpayment|applied from",
-    "pa_estimated": r"\bpa\b|pennsylvania|state", "pa_prior_credit": r"overpayment|applied from|credit", "pa_extension": r"extension",
-    "local_estimated_taxpayer": r"local|\beit\b|berkheimer|earned income tax", "local_estimated_spouse": r"local|\beit\b|berkheimer|earned income tax",
+    "federal_estimated": r"(?:federal|\birs\b)[\w ]{0,20}?(?:estimat|payment|quarter)|estimated federal|1040-?es", "federal_prior_overpayment": r"overpayment|applied from",
+    "pa_estimated": r"(?:\bpa\b|pennsylvania|state)[\w ]{0,20}?(?:estimat|payment|quarter)|estimated (?:pa|pennsylvania|state)|pa-40 ?es", "pa_prior_credit": r"overpayment|applied from|carried (?:over|forward)", "pa_extension": r"extension",
+    "local_estimated_taxpayer": r"(?:local|\beit\b|berkheimer|earned income tax)[\w ]{0,20}?(?:estimat|payment|quarter)|estimated local", "local_estimated_spouse": r"(?:local|\beit\b|berkheimer|earned income tax)[\w ]{0,20}?(?:estimat|payment|quarter)|estimated local",
     "gross_receipts": r"gross receipts|receipts|sales|revenue|took in", "returns": r"returns|refunds|allowances",
     "cogs": r"cost of goods|inventory|materials for resale", "business_miles": r"miles?\b|drove|mileage",
     "parking_tolls": r"parking|tolls?\b", "home_office_sqft": r"home office|square feet|sq\.? ?ft",
@@ -843,6 +885,15 @@ def _label_at(line: str, start: int, end: int, labels: re.Pattern) -> str:
     return after.group() if after else ""
 
 
+def _summands(spots: list, v: float) -> list[tuple[int, int]]:
+    """The first two to four amounts in the line that add up to v, as spans."""
+    for n in (2, 3, 4):
+        for combo in itertools.combinations(spots[:16], n):
+            if round(sum(x for _, _, x in combo), 2) == round(v, 2):
+                return [(a, b) for a, b, _ in combo]
+    return []
+
+
 def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
     """Rule 20: an amount a model files under a field must carry that field's label in the text, and a
     per-period amount ("1,500.00 each quarter") is never a total. Sums of amounts are not checked here."""
@@ -862,7 +913,12 @@ def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
                 continue
             at = [(a, b) for a, b, x in spots if round(x, 2) == round(float(v), 2)]
             if not at:
-                dest = k  # a sum of amounts (rule 9) has no single place to label
+                parts = _summands(spots, float(v))  # rule 35: a sum is labeled by the amounts that make it
+                labels = [_label_at(line, a, b, _KIND_LABELS[kind]) for a, b in parts] if parts else []
+                if parts and not all(LABELS[k].search(lb) for lb in labels):
+                    problems.append(f"{path}.{k}: {v:g} adds up amounts labeled {sorted(set(labels))!r} in the text, not {k}")
+                    continue
+                dest = k
             elif all(_PER_PERIOD.search(line[b:b + 20]) for a, b in at):
                 problems.append(f"{path}.{k}: {v:g} is an amount per period in the text, not a yearly total")
                 continue
@@ -886,3 +942,87 @@ def label_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
     if kind == "business":
         return check(obj, "business"), problems
     return check(obj, kind), problems
+
+
+# ---------------------------------------------------------------- rule 37: code reads a plainly labeled line
+
+_GUARD = re.compile(r"[()?]|n't\b|\b(?:not|no|never|without|but|except|instead|if|unless|would|might|maybe|plan\w*|"
+                    r"expect\w*|next|last|about|around|roughly|approximately|reimburs\w*|refund\w*|total\w*|of which|"
+                    r"including|includes|plus|minus|less|combined|altogether|in all|each|per|every|a (?:month|week|quarter)|"
+                    r"monthly|weekly|quarterly)\b", re.I)
+_NEVER_CODE = {"contributions_529", "business_miles", "home_office_sqft", "owner"}
+_PAIR = re.compile(r"_(?:taxpayer|spouse)$")
+
+
+def _amount_spots(plain: str) -> list[tuple[int, int, float]]:
+    """Every amount rule 10 counts, with its span: money-shaped, plain three digit and small labeled."""
+    toks = [m for m in _MONEY_SHAPED_TOKEN.finditer(plain)] + [m for m in _PLAIN_AMOUNT.finditer(plain)
+            if not _form_number(plain, m) and not _MONEY_SHAPED_TOKEN.match(plain, m.start())]
+    spots = [(m.start(), m.end(), round(float(m.group().replace("$", "").replace(",", "")), 2)) for m in toks]
+    for m in _labeled_small().finditer(plain):
+        g = 1 if m.group(1) else 2
+        spots.append((m.start(g), m.end(g), round(float(m.group(g)), 2)))
+    return sorted(set(spots))
+
+
+def _sentences(line: str) -> list[str]:
+    cuts = [0] + [m.end() for m in _SENTENCE_END.finditer(line)] + [len(line)]
+    return [line[a:b] for a, b in zip(cuts, cuts[1:]) if line[a:b].strip()]
+
+
+def code_reading(line: str) -> tuple[str, dict] | None:
+    """Rule 37: the reading the labels alone give a free-text line, or None when any amount is not
+    plainly labeled, the words hedge, or the reading fails a check a model reading must pass."""
+    if about_me_line(line) or _NUMBER_WORDS.search(line):
+        return None
+    for s in _sentences(line):
+        if has_amounts(s) or small_amounts(s):
+            if _GUARD.search(s) or any(y != "2025" for y in _BARE_YEAR.findall(s)):
+                return None
+    plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))
+    spots = _amount_spots(plain)
+    if not spots:
+        return None
+    found = []
+    for kind in ("deductions", "payments", "pa", "business"):
+        if kind == "business" and _SPOUSE_WORD.search(line):
+            continue
+        obj: dict = {}
+        for a, b, v in spots:
+            label = _label_at(plain, a, b, _KIND_LABELS[kind])
+            to = [f for f in SPECS[kind] if f in LABELS and label and LABELS[f].search(label)]
+            if not to or _NEVER_CODE & set(to) or len({_PAIR.sub("", f) for f in to}) != 1:
+                break
+            if len(to) > 1:  # rule 33: the words before the amount pick the person
+                s0 = max([m.end() for m in _MONEY_SHAPED_TOKEN.finditer(plain, 0, a)] + [m.end() for m in _SENTENCE_END.finditer(plain, 0, a)], default=0)
+                who = "spouse" if _SPOUSE_WORD.search(plain[s0:a]) else "taxpayer"
+                to = [f for f in to if f.endswith("_" + who)]
+            if len(to) != 1 or to[0] in obj:
+                break
+            obj[to[0]] = v
+        else:
+            if kind != "business" or "gross_receipts" in obj:
+                found.append((kind, obj))
+    if len(found) != 1:
+        return None
+    kind, obj = found[0]
+    checked, p1 = verify(kind, dict(obj), line)
+    checked, p2 = label_problems(kind, checked, line)
+    checked, p3 = owner_problems(kind, checked, line)
+    if p1 or p2 or p3 or checked != obj or line_coverage([obj], line) or not fully_read([obj], line):
+        return None
+    return kind, obj
+
+
+def agrees(reading: tuple[str, dict], found: list[tuple[str, dict]]) -> bool:
+    """Rule 37.6: every value the model kept for the line equals the code's, under the same kind and field."""
+    kind, obj = reading
+    for k, o in found:
+        nums = {f: v for f, v in o.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        if k != kind and o:
+            return False
+        if any(f not in obj or round(float(v), 2) != obj[f] for f, v in nums.items()):
+            return False
+        if k == kind and any(isinstance(v, (list, dict)) or (isinstance(v, bool) and v) for v in o.values()):
+            return False
+    return True

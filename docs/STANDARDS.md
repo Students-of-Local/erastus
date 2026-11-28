@@ -41,6 +41,9 @@ not read in full from the official document in this build and must be confirmed 
 | FINRA Rule 2111 (suitability) and CFA Institute Standard III(C) | Recommendations must fit the client's profile; a tool with no profile must not recommend | No tool names a fund, stock or allocation; savings math uses returns the person chooses and always shows 0 percent; outputs refer advice to a fee-only fiduciary | Enforced (savings tests check no picks) |
 | CFA Standard V(B), communication | Separate fact from opinion, disclose assumptions | Every projection labels its assumptions; rules of thumb are labeled as such | Documented and tested in budgeting and savings |
 
+Savings, loan and budget math is checked against the methods of public simulators
+(Investor.gov, Federal Student Aid, CFPB): [SIMULATORS.md](SIMULATORS.md).
+
 ## Student aid and benefits
 
 | Standard | What it requires | How the kit meets it | Status |

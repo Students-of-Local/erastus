@@ -5,6 +5,7 @@ states only what each line says shows the pipeline's ceiling: every case must pa
 """
 
 import copy
+import itertools
 import importlib.util
 import json
 import random
@@ -292,3 +293,53 @@ def test_one_misread_value_never_silently_wrong(path, monkeypatch):
     case = json.loads(path.read_text())
     lines, info = run_with(fuzzer, case, monkeypatch)
     assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], H.score(lines, case)["wrong"])
+
+
+def misfiler(msgs, kw, case):
+    """Says every line has every kind, and files one real amount from the text (or a sum of two)
+    under a random field of the kind asked: the cross-kind misreading."""
+    fmt = kw.get("fmt") or {}
+    if "kinds" in fmt.get("properties", {}):
+        return {"kinds": ["business", "deductions", "payments", "pa"]}
+    out = perfect(msgs, kw, case)
+    text = msgs[-1]["content"].split("\n\nCheck again.")[0]
+    rnd = random.Random("misfile" + text + json.dumps(case["facts"], sort_keys=True))
+    kind = next((k for k in ("business", "deductions", "payments", "pa") if set(X.schema_for(k)["properties"]) == set(fmt.get("properties", {}))), None)
+    amounts = X.money_amounts(X._BARE_YEAR.sub(" ", X._ANY_DATE.sub(" ", text)))
+    if not kind or not amounts or rnd.random() < 0.2:
+        return out
+    pool = amounts + [a + b for a, b in itertools.combinations(amounts[:8], 2)]
+    field = rnd.choice([f for f in X.SPECS[kind] if f in X.LABELS])
+    return {**out, field: str(rnd.choice(pool))}
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_cross_kind_misfiles_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(misfiler, case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], H.score(lines, case)["wrong"])
+
+
+def amount_blind(msgs, kw, case):
+    """Reads the household and the line kinds like a careful reader, and no amount in free text (the
+    1.7B stops on itemized-single-salt-cap, schedc-loss-with-wages and single-w2-mid-educator)."""
+    fmt = kw.get("fmt") or {}
+    if "kinds" not in fmt.get("properties", {}) and any(set(X.schema_for(k)["properties"]) == set(fmt["properties"])
+                                                        for k in ("business", "deductions", "payments", "pa")):
+        return {}
+    return perfect(msgs, kw, case)
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_code_reading_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(amount_blind, case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], H.score(lines, case)["wrong"])
+
+
+@pytest.mark.parametrize("cid", ["itemized-single-salt-cap", "schedc-loss-with-wages", "single-w2-mid-educator"])
+def test_code_reads_the_lines_the_small_model_missed_rule_37(cid, monkeypatch):
+    case = json.loads((ROOT / f"evals/tax/cases/{cid}.json").read_text())
+    lines, info = run_with(amount_blind, case, monkeypatch)
+    assert judged(case, lines, info)["pass"], (info["outcome"], H.score(lines, case)["wrong"], info["facts"].get("unsupported_documents"))
+    assert any(p["by"] == "code" and p["kind"] in ("deductions", "business") for p in info["pieces"])
