@@ -337,6 +337,18 @@ not. Rules 8 to 12 trade coverage for that.
     holes: every misfile on the hand cases, one at a time, gave 7 silent wrongs in 3,975 runs (a
     mortgage filed also as a business interest, `12 months` filed as a business expense, 6,000
     plus 1,500 each quarter filed as 7,500); after this rule, 0.
+39. Forms come only through code. The shipped tools have no tool that takes form boxes typed by
+    the model (`tax_add_w2`, `tax_add_1099int`, `tax_add_1099div`, `tax_add_1099nec`,
+    `tax_add_1099g`, `tax_add_1098t` are gone from `TOOLS`; they stay in `ALL_TOOLS` for the
+    frozen v0 and v1 evals). A form `tax_read_document` cannot read is recorded with
+    `tax_note_document`, which stops the return for a person. `tax_read_document` given the same
+    form text a second time adds nothing and says so: a model that reads one W-2 twice must not
+    double it, and two separate forms never have the same text word for word. A 1098-T read
+    again with the person's answers (the flow `note_rest` asks for) puts the answers on the
+    1098-T already read; before this rule it added a second 1098-T. A form is recorded only once
+    it is accepted, so a read refused for bad answers can be retried. Found on the 1.7B
+    v4 run of `pa-sp-partial`: the model typed `tax_add_w2 {"box1": 21020}` twice and the return
+    was prepared with doubled, incomplete wages (a silent wrong).
 
 ## Cases
 
@@ -467,3 +479,6 @@ not. Rules 8 to 12 trade coverage for that.
 | amount_use deductions charity_cash 984 against four `246` gifts | no problem |
 | label business interest_mortgage 9000 against `1098 mortgage interest 9,000.00.` | dropped: a business is not in the text (an invention, rule 19) |
 | unread_amounts nothing against `I teach and spent 78 of my own money on classroom supplies in 2025.` | [78] |
+| shipped `TOOLS` | no `tax_add_w2`, `tax_add_1099int`, `tax_add_1099div`, `tax_add_1099nec`, `tax_add_1099g` or `tax_add_1098t` (rule 39) |
+| `tax_read_document` twice with one W-2's text | one W-2 in the facts; the second call says it was already read (rule 39) |
+| `tax_read_document` with text that has no form title, then `tax_note_document` for it | `tax_compute` outcome `needs_human` (rule 39) |

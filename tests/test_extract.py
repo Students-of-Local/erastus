@@ -501,13 +501,13 @@ def test_shipped_tools_check_the_household_against_the_words_rule_34():
     assert "error" in add({"name": "Sam", "dob": "2015-07-24"}, s)
     assert "error" in add({"name": "Samuel", "dob": "2015-07-23"}, s)
     assert add({"name": "Sam", "dob": "2015-07-23"}, s)["ok"]
-    by["tax_add_w2"].call({"box1": 40000, "box16": 40000, "box18": 40000}, s)
+    by["tax_read_document"].call({"text": "W-2 from Acme: box 1 wages 40,000.00; box 16 state wages 40,000.00; box 18 local wages 40,000.00."}, s)
     assert by["tax_compute"].call({}, s)["outcome"] == "needs_human"  # Ivy is in the words and was never added
     assert add({"name": "Ivy", "dob": "2019-02-02"}, s)["ok"]
     assert by["tax_compute"].call({}, s)["outcome"] != "needs_human"
     s2 = {}
     assert start({"filing_status": "hoh", "taxpayer_dob": "1990-02-10", "text": "Head of household, born February 10, 1990. My daughter lives with me."}, s2)["ok"]
-    by["tax_add_w2"].call({"box1": 30000, "box16": 30000, "box18": 30000}, s2)
+    by["tax_read_document"].call({"text": "W-2 from Acme: box 1 wages 30,000.00; box 16 state wages 30,000.00; box 18 local wages 30,000.00."}, s2)
     assert by["tax_compute"].call({}, s2)["outcome"] == "needs_human"  # a child is named and none was added
 
 
@@ -522,6 +522,12 @@ def test_1098t_answers_are_checked_rule_34():
     assert "error" in read({"text": form, "aotc_years_claimed": 7, "answers": "I've never claimed an education credit."}, s)
     assert read({"text": form, "aotc_years_claimed": 1, "answers": "I claimed it once, in 2024."}, s)["ok"]
     assert s["tax_facts"]["f1098t"][0]["aotc_years_claimed"] == 1
+    # rule 39: the flow note_rest asks for, read first and then again with the answers, is one 1098-T
+    s = {}
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "2004-01-01", "text": "Single, born 2004-01-01."}, s)
+    assert "note_rest" in read({"text": form}, s)
+    assert read({"text": form, "aotc_years_claimed": 1, "answers": "I claimed it once, in 2024."}, s)["saved"] == "f1098t answers"
+    assert len(s["tax_facts"]["f1098t"]) == 1 and s["tax_facts"]["f1098t"][0]["aotc_years_claimed"] == 1
 
 
 def test_payment_labels_need_a_payment_word_rule_36():
@@ -625,3 +631,24 @@ def test_small_amount_five_words_from_its_label_rule_32():
     line = "I teach and spent 78 of my own money on classroom supplies in 2025."
     assert unread_amounts([], line) == [78]
     assert amount_use_problems([("deductions", {"educator_expenses_taxpayer": 78})], line) == []
+
+
+def test_forms_come_only_through_code_rule_39():
+    from assist.finance.taxes import tools as T
+    by = {t.name: t for t in T.TOOLS}
+    assert not set(T.MANUAL_FORM_TOOLS) & set(by)
+    assert set(T.MANUAL_FORM_TOOLS) <= {t.name for t in T.ALL_TOOLS}  # kept for the frozen v0 and v1 evals
+    assert "tax_add_w2" not in (ROOT / "src/assist/finance/taxes/SKILL.md").read_text()
+    # pa-sp-partial on the 1.7B v4 run: one W-2 entered twice was a prepared return with doubled wages
+    s = {}
+    assert by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1991-04-12", "text": "Single, born April 12, 1991."}, s)["ok"]
+    w2 = "W-2 from Pizza Barn: box 1 wages 21,020.00; box 2 federal income tax withheld 400.00; box 16 state wages 21,020.00."
+    assert by["tax_read_document"].call({"text": w2}, s)["saved"] == "w2"
+    again = by["tax_read_document"].call({"text": w2}, s)
+    assert again["saved"] == "nothing" and "already read" in again["note"]
+    assert len(s["tax_facts"]["w2"]) == 1
+    assert by["tax_compute"].call({}, s)["key_lines"]["f1040.11a"] == 21020
+    # a form code cannot read is noted, and the return stops for a person
+    assert "error" in by["tax_read_document"].call({"text": "my pay stub says 500"}, s)
+    by["tax_note_document"].call({"document": "pay stub"}, s)
+    assert by["tax_compute"].call({}, s)["outcome"] == "needs_human"

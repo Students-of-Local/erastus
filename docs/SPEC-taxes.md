@@ -56,9 +56,7 @@ boxes they can see:
 | --- | --- |
 | `tax_set_profile` | filing_status, taxpayer_dob, taxpayer_blind, taxpayer_can_be_claimed, spouse_dob, spouse_blind, municipality, work_municipality |
 | `tax_add_dependent` | name, dob, relationship, months_lived_with_you, has_ssn, full_time_student, permanently_disabled, kind |
-| `tax_add_w2` | owner, employer, box1..box6, box12 list, box16..box20, lst_withheld |
-| `tax_add_1099int` / `tax_add_1099div` / `tax_add_1099nec` / `tax_add_1099g` | owner, payer, the form's boxes |
-| `tax_add_1098t` | student, box1, box5, half_time, graduate, aotc_years_claimed, completed_four_years, course_materials |
+| `tax_read_document` | text (one form, exactly as written); for a 1098-T also aotc_years_claimed, completed_four_years, felony_drug and answers. Code reads every box (SPEC-extract rules 12 and 39); there is no tool that takes form boxes typed by the model |
 | `tax_add_business` | owner, name, gross_receipts, expense lines, business_miles |
 | `tax_set_deductions` | mortgage_interest, real_estate_tax, medical, charity_cash, charity_noncash, student_loan_interest, educator_expenses |
 | `tax_set_payments` | federal_estimated, pa_estimated, local_estimated, pa_ue_expenses, pa_other_deductions, pa_use_tax, pa_other_eligibility_income |

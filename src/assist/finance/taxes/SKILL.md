@@ -34,8 +34,9 @@ return, and no tool here can.
    - Every `tax_add_business`, `tax_set_deductions`, `tax_set_payments` and `tax_add_529` call
      takes `text`: the person's words or the document text the amounts come from, exactly as
      given. Enter every amount in that text. Code checks each amount and its label against it.
-   - Only if `tax_read_document` answers `error` for a form, use the form's own tool
-     (`tax_add_w2`, `tax_add_1099int` ...) and copy numbers exactly: no $ signs, no commas.
+   - Read each form once. If `tax_read_document` answers `error` for a form, call
+     `tax_note_document` with the form's name; a person must enter that form. Never type a
+     form's numbers yourself.
 4. Dependents: one `tax_add_dependent` call per person named in those words, with the name and
    birth date they gave. A dependent told about later takes that message as `text`. A child in
    the words who is never added stops the return for a person. For a 1098-T, pass the person's

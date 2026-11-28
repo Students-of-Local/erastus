@@ -69,7 +69,7 @@ def _next(session: dict) -> str:
     if not f.get("filing_status") or not f["taxpayer"].get("dob"):
         return "Call tax_start with filing_status and taxpayer_dob."
     if not any(f.get(k) for k in ("w2", "f1099int", "f1099div", "f1099nec", "f1099g", "businesses", "f1098t")):
-        return "Add each tax document: tax_add_w2, tax_add_1099int, tax_add_1099div, tax_add_1099nec, tax_add_1099g, tax_add_1098t, tax_add_business."
+        return "Read each tax form with tax_read_document; add self-employment with tax_add_business."
     return "Add any remaining documents, deductions (tax_set_deductions) and payments (tax_set_payments), then call tax_compute."
 
 
@@ -332,10 +332,13 @@ def read_document(args: dict, session: dict) -> dict:
                          "For other answers use tax_start, tax_add_dependent, tax_set_deductions, tax_set_payments or tax_add_business."}
     if kind.startswith("unsupported:"):
         return note_document({"document": kind.split(":", 1)[1].upper()}, session)
+    seen = session.setdefault("tax_forms_read", {})  # rule 39: form text -> its place in the facts
+    given = {k: args[k] for k in ("aotc_years_claimed", "completed_four_years", "felony_drug") if args.get(k) is not None} if kind == "f1098t" else {}
+    if text in seen and not given:  # one form read twice is still one form
+        return {"ok": True, "saved": "nothing", "note": "This form was already read and is not added again. Read the next form."}
     f = _facts(session)
     facts = dict(r["facts"])
     if kind == "f1098t":
-        given = {k: args[k] for k in ("aotc_years_claimed", "completed_four_years", "felony_drug") if args.get(k) is not None}
         if given:  # rule 34: the answers are checked against the person's words, as rule 30 checks counts
             answers = " ".join(X.split_documents(str(args.get("answers") or "")))
             if not answers:
@@ -345,12 +348,18 @@ def read_document(args: dict, session: dict) -> dict:
             if problems:
                 return {"error": "; ".join(dict.fromkeys(problems)) + "."}
             facts.update(kept)
+        if seen.get(text) is not None:  # the answers for a 1098-T already read go on that form, not on a second one
+            f["f1098t"][seen[text]].update(kept)
+            out = _ok(session, "f1098t answers")
+            out["read"] = f["f1098t"][seen[text]]
+            return out
     if kind == "deductions":
         ded = f.setdefault("deductions", {})
         for k, v in facts.items():
             ded[k] = ded.get(k, 0) + v
     elif facts:
         f.setdefault(X.LIST_KINDS[kind], []).append(facts)
+    seen[text] = len(f[X.LIST_KINDS[kind]]) - 1 if kind != "deductions" and facts else None
     stop = [X.unreadable(u) for u in r["unread"]] + [X.unreadable(f"{p}: {text}") for p in r["problems"]]
     if stop:
         f.setdefault("unsupported_documents", []).extend(stop)
@@ -401,7 +410,7 @@ def interview(args: dict, session: dict) -> dict:
 
 
 _owner = {"owner": text("whose form", list(F.OWNERS))}
-TOOLS = [
+ALL_TOOLS = [
     Tool("tax_interview", "List the intake questions to ask before preparing a return.", {}, interview, "assist-taxes"),
     Tool("tax_start", "Start a 2025 return. Call first.", {
         "filing_status": text("filing status", list(F.STATUSES)), "taxpayer_dob": text("YYYY-MM-DD"),
@@ -449,4 +458,8 @@ TOOLS = [
     Tool("tax_explain", "Explain one line, e.g. f1040.16 or pa40.12, with its official source.", {"line": text("line key")}, explain, "assist-taxes", ["line"]),
     Tool("tax_show_facts", "Show everything entered so far.", {}, show_facts, "assist-taxes"),
 ]
+# SPEC-extract rule 39: forms come only through tax_read_document. The tools that take form boxes
+# typed by the model stay in ALL_TOOLS for the frozen v0 and v1 evals, and are not shipped.
+MANUAL_FORM_TOOLS = ("tax_add_w2", "tax_add_1099int", "tax_add_1099div", "tax_add_1099nec", "tax_add_1099g", "tax_add_1098t")
+TOOLS = [t for t in ALL_TOOLS if t.name not in MANUAL_FORM_TOOLS]
 SCHEMAS = [t.schema()["function"] for t in TOOLS]

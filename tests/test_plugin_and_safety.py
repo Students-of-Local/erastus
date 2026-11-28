@@ -33,7 +33,7 @@ def test_plugin_sessions_are_separate_and_results_are_json():
     hermes_plugin.register(ctx)
     a = json.loads(ctx.tools["tax_start"]({"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": "Single, born 1990-01-01."}, task_id="a"))
     assert a["ok"]
-    ctx.tools["tax_add_w2"]({"box1": 20000}, task_id="a")
+    ctx.tools["tax_read_document"]({"text": "W-2 from Acme: box 1 wages 20,000.00."}, task_id="a")
     b = json.loads(ctx.tools["tax_show_facts"]({}, task_id="b"))
     assert b["facts"]["filing_status"] is None
     out = json.loads(ctx.tools["tax_compute"]({}, task_id="a"))

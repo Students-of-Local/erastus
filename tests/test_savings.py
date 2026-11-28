@@ -142,7 +142,7 @@ def test_case22_tie_in_to_tax_add_529():
     tax = by_name(tax_tools.TOOLS)
     s = {}
     tax["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1985-01-01", "text": "Single, born 1985-01-01."}, s)
-    tax["tax_add_w2"].call({"box1": 50000, "box16": 50000, "box18": 50000}, s)
+    tax["tax_read_document"].call({"text": "W-2 from Acme: box 1 wages 50,000.00; box 16 state wages 50,000.00; box 18 local wages 50,000.00."}, s)
     for c in out["tax_add_529_calls"]:
         assert tax["tax_add_529"].call(c, s)["ok"]
     tax["tax_compute"].call({}, s)

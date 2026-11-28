@@ -48,7 +48,27 @@ def _unchecked(t):
                                handler=t.handler.unchecked, required=[r for r in t.required if r != "text"])
 
 
-V1_TOOLS = [_unchecked(t) for t in T.TOOLS if t.name != "tax_read_document"]
+def _v1_next(session: dict) -> str:
+    """The next hint as v1 saw it, before SPEC-extract rule 39 took the manual form tools out."""
+    f = T._facts(session)
+    if not f.get("filing_status") or not f["taxpayer"].get("dob"):
+        return "Call tax_start with filing_status and taxpayer_dob."
+    if not any(f.get(k) for k in ("w2", "f1099int", "f1099div", "f1099nec", "f1099g", "businesses", "f1098t")):
+        return "Add each tax document: tax_add_w2, tax_add_1099int, tax_add_1099div, tax_add_1099nec, tax_add_1099g, tax_add_1098t, tax_add_business."
+    return "Add any remaining documents, deductions (tax_set_deductions) and payments (tax_set_payments), then call tax_compute."
+
+
+def _frozen(t):
+    t = _unchecked(t)
+    def handler(args, session, _h=t.handler):
+        out = _h(args, session)
+        if isinstance(out, dict) and "next" in out:
+            out["next"] = _v1_next(session)
+        return out
+    return dataclasses.replace(t, handler=handler)
+
+
+V1_TOOLS = [_frozen(t) for t in T.ALL_TOOLS if t.name != "tax_read_document"]
 
 
 def chat(model: str, messages: list, tools=None, fmt=None, num_ctx=16384, timeout=900, num_predict=1200) -> dict:
