@@ -207,6 +207,8 @@ def _extract(model, kind, text, feedback="", n=None, roles=None):
     obj, p1 = X.coerce(kind, obj)
     obj, p2 = X.verify(kind, obj, text)
     obj, p4 = X.label_problems(kind, obj, text)  # rule 20
+    obj, p5 = X.owner_problems(kind, obj, text)  # rule 33
+    p4 = p4 + p5
     p2 += p4
     if kind == "dependents" and n and len(obj.get("dependents", [])) < n:
         p2.append(f"dependents: the text has {n} more birth dates and {len(obj.get('dependents', []))} dependents were read")
@@ -266,6 +268,9 @@ def run_v3(model, case):
                 have["taxpayer"] |= bool(obj.get("dob")) and q == "me"
                 have["spouse"] |= bool(obj.get("dob")) and q == "spouse_me"
             log.append({"line": line[:60], "kind": q, "by": "model", "problems": problems})
+        if X.about_me_line(line):  # rules 28 and 29
+            n_deps = sum(len(o.get("dependents", [])) for k, o in got if k == "about_me")
+            unread += [X.unreadable(f"{p}: {line}") for p in X.about_me_coverage(line, n_deps)]
         kinds = []
         if X.has_amounts(line):  # a line with no digits outside its dates carries no amount to read
             out = chat(model, [{"role": "system", "content": CLASSIFY}, {"role": "user", "content": line}],

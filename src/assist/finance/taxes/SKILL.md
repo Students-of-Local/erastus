@@ -23,7 +23,9 @@ return, and no tool here can.
 ## Steps
 
 1. Call `tax_interview` and ask the person every question it lists.
-2. Call `tax_start` with filing status and birth dates (and `municipality` if not Erie City).
+2. Call `tax_start` with filing status and birth dates (and `municipality` if not Erie City),
+   and `text`: the person's own words about their filing status, birth dates and who lives with
+   them, exactly as given. Code checks the status and dates against those words.
 3. For each tax form (W-2, 1099, 1098-T, 1098-E, 1098, SSA-1099 and the rest), call
    `tax_read_document` with the form's text. If it answers `also_says`, enter those amounts
    as its `note_rest` says. If it answers `not_read`, tell the person a preparer must enter
@@ -34,7 +36,10 @@ return, and no tool here can.
      given. Enter every amount in that text. Code checks each amount and its label against it.
    - Only if `tax_read_document` answers `error` for a form, use the form's own tool
      (`tax_add_w2`, `tax_add_1099int` ...) and copy numbers exactly: no $ signs, no commas.
-4. Dependents: one `tax_add_dependent` call per person.
+4. Dependents: one `tax_add_dependent` call per person named in those words, with the name and
+   birth date they gave. A dependent told about later takes that message as `text`. A child in
+   the words who is never added stops the return for a person. For a 1098-T, pass the person's
+   answers about earlier education credits as `answers`.
 5. Deductions and payments: `tax_set_deductions`, `tax_set_payments`, `tax_add_529`.
 6. Call `tax_compute`.
 7. Report: refund or amount owed for federal (f1040.34 or f1040.37), PA (pa40.29 or

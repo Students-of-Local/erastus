@@ -239,6 +239,43 @@ not. Rules 8 to 12 trade coverage for that.
     The shipped tools (rule 22) never rewrite a call: a move there is an error that names the
     right field.
 
+28. About-me dates are all read. A line that states a filing status, a birth, a dependent or a
+    full date is an about-me line. Every year written in it (19xx or 20xx) must sit inside a full
+    date (`March 3, 2014`, `Mar 3, 2014`, `2014-03-03` or `3/3/2014`) or repeat the year of one
+    (`both born in 1991 (me April 12, 1991; ...)`); 2025 and 2026 are allowed. A loose year is a
+    problem: a birth date the code did not see. The generated cases found `3/4/2010` read as no
+    date at all, which dropped a child with no stop.
+29. A child is never dropped silently. An about-me line that names a child or relative (son,
+    daughter, kids, mother and so on) and gives no dependent is a problem, unless it says there are
+    none (`no dependents`, `no kids`, `nobody can claim me`).
+30. Counts are stated. `months_lived` and `aotc_years_claimed` are kept only when the text gives
+    that number, in digits or words (`12`, `twelve`, `all year` for 12; `once`, `twice`); 0 AOTC
+    years also when the text says the credit was never claimed. A count the text words but does not
+    match is a problem: a misread 7 for "never claimed" took away the AOTC.
+31. A label right after an amount, joined by on, for, in or toward (`337 on advertising`), names
+    that amount's field ahead of a label earlier in the sentence.
+32. Small amounts count. Rule 10 also counts a plain one or two digit number that sits next to a
+    money label (`advertising 70`, `70 of classroom supplies`). Ages and counts (`ages 10 and 8`,
+    `12 months`) are not amounts. Sums for rules 9 and 10 count repeated amounts (four quarterly
+    `246` add up to `984`) and plain three digit amounts.
+33. Whose amount it is. A PA 529 contribution belongs to the spouse when a spouse word stands
+    between the amount before it (or the sentence start) and it, and to me otherwise; a model
+    answer that differs is dropped with a problem. A spouse's business needs a spouse word in the
+    line. The shipped `tax_add_529` returns an error for the same mismatch.
+    Rule 16 reads the spouse's birth date the same way: the date whose nearest person word since the
+    date before it is spouse, husband or wife (`My wife and I file a joint return. I was born ...
+    and my wife was born ...`), falling back to the first date after a spouse word.
+
+34. The shipped tools check the household the way v3 does. `tax_start` requires `text`, the
+    person's own words: the filing status must be the one rule 23 reads from them, `taxpayer_dob`
+    and `spouse_dob` the dates rule 16 gives me and the spouse, and rule 28's loose years are an
+    error. `tax_add_dependent` accepts only a birth date the words give for someone other than me
+    and my spouse, and a name that is in the words (`text` on the call adds words about a dependent
+    told later). `tax_compute` stops for a person when a dependent date in the words was never
+    added, or the words name a child or relative and no dependent was added (rule 29). The 1098-T
+    answers to `tax_read_document` (`aotc_years_claimed`, `completed_four_years`, `felony_drug`)
+    require `answers`, checked by rule 30.
+
 ## Cases
 
 | Input | Expected |
@@ -331,3 +368,16 @@ not. Rules 8 to 12 trade coverage for that.
 | label payments federal_estimated 500 against `I paid local estimated tax of 500.00.` | dropped, problem (local names two fields) |
 | label deductions mortgage_interest 6400, real_estate_tax 3100 against `... property tax bills ... total 6,400.00. We gave 3,100.00 ... to our church.` | real_estate_tax 6400, charity_cash 3100 |
 | tax_set_deductions mortgage_interest 6400, real_estate_tax 3100 with the church line as text | error: 6400 belongs under real_estate_tax; nothing recorded |
+| about_me_coverage `My son Hope was born 1/26/2009.` with 0 dependents read | problem (a child is named) |
+| about_me_coverage `Single. I was born in 1985 ...` | problem: 1985 is not part of a full birth date |
+| about_me_coverage `both born in 1991 (me April 12, 1991; my husband August 20, 1991)` | no problem |
+| date_roles `My wife and I file a joint return. I was born 5/12/2001 and my wife was born March 25, 1968.` | me 2001-05-12, spouse 1968-03-25 |
+| verify f1098t_notes aotc_years_claimed 7 against `I've never claimed an education credit` | dropped, problem; 0 kept |
+| label business supplies 1920, advertising 337 against `I spent $1,920.00 on supplies and 337 on advertising.` | no problem |
+| unread_amounts gross 2400, supplies 300 against `... supplies 300.00, advertising 70.` | [70] |
+| verify payments federal_estimated 984 against `246 in April, 246 in June, $246.00 in September and $246 in January` | kept, nothing unread |
+| owner pa 529 owner spouse 6995 against `I put 6,995.00 into Owen's PA 529 account.` | dropped, problem; tax_add_529 returns an error |
+| tax_start mfj with `My wife and I file a joint return. I was born 5/12/2001 and my wife was born March 25, 1968. Our kids: Sam (born July 23, 2015) and Ivy (born 2019-02-02).`, dates swapped | error |
+| same, right dates; add Sam 2015-07-23 only; tax_compute | needs_human: Ivy, born 2019-02-02, was not added |
+| tax_add_dependent Sam 2015-07-24, or Samuel 2015-07-23 | error |
+| tax_read_document 1098-T with aotc_years_claimed 7, answers `I've never claimed an education credit.` | error |

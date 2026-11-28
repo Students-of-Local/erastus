@@ -8,6 +8,7 @@ number grammar cannot cut "31,250.00" off at the comma. Rule numbers refer to th
 from __future__ import annotations
 
 import copy
+import functools
 import itertools
 import re
 from datetime import datetime
@@ -253,10 +254,10 @@ _BARE_YEAR = re.compile(r"(?<![\d$,.])(?:19|20)\d\d(?![\d,]|\.\d)")
 _PLAIN_AMOUNT = re.compile(r"(?<![\w$.,-])\d{3,}(?![\w,-]|\.\d)(?!\s*(?:months?|years?|days?|hours?|%|percent)\b)", re.I)
 _FORM_NUMBERS = {"1040", "1098", "1099", "8812", "8863", "8867", "709", "529"}
 _NO_SSN = re.compile(r"\bno ssn|without an? ssn|\bitin\b|(?:does not|doesn't|don't|do not) have an? ssn")
-_STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status)\b", re.I)
+_STATUS_WORDS = re.compile(r"\b(single|married|head of household|widow|surviving spouse|unmarried|not married|filing status|jointly|joint return|separately)\b", re.I)
 _PLACE = re.compile(r"\b(?:live|lives|living|work|works|working)(?: and work| and live)?(?: from home)? in (?:the )?([A-Z][\w .'-]*?)(?=[,.;]|\s+(?:and|all|for|since|but)\b|$)")
 _SPOUSE = re.compile(r"\b(spouse|husband|wife)", re.I)
-_FULL_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\b|\b\d{4}-\d{2}-\d{2}\b")
+_FULL_DATE = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
 BOXES = {
     "w2": {**{str(i): f"box{i}" for i in (1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19)}},
     "f1099int": {str(i): f"box{i}" for i in (1, 2, 3, 4, 8)},
@@ -386,11 +387,33 @@ def _sums(amounts: list[float], limit: int = 4) -> set[float]:
 _BAD = object()
 
 
+_COUNT_NAMES = {0: r"zero|none|no", 1: r"one|once|a single", 2: r"two|twice", 3: r"three|thrice", 4: r"four",
+                12: r"twelve|all (?:the )?year|(?:the )?(?:whole|full|entire) year"}
+_NEVER = re.compile(r"\bnever\b|\bnot (?:yet )?claimed\b|\bhave(?:n't| not)\b.{0,30}\bclaimed\b|\bno (?:earlier |prior )?(?:education )?credits?\b|\bfirst year\b")
+
+
+def count_stated(key: str, v, low: str) -> bool:
+    """Rule 30: a count is kept only when the text states that number (digits or words); 0 AOTC
+    years also when the text says it was never claimed."""
+    try:
+        n = int(float(v))
+    except (TypeError, ValueError):
+        return False
+    if n != float(v):
+        return False
+    if key == "aotc_years_claimed" and n == 0 and _NEVER.search(low):
+        return True
+    words = _COUNT_NAMES.get(n)
+    return bool(re.search(rf"(?<![\d.,]){n}(?![\d.,]\d)", low) or (words and re.search(rf"\b(?:{words})\b", low)))
+
+
 def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
     """Rule 9. Returns the object with unsupported values removed, and the problems."""
     problems: list[str] = []
     plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))  # digits inside a date or a bare year are never amounts (rule 25)
-    allowed = set(round(a, 2) for a in money_amounts(plain)) | _sums(money_amounts(" ".join(m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain))))
+    tokens = [m.group() for m in _MONEY_SHAPED_TOKEN.finditer(plain)]
+    tokens += [m.group() for m in _PLAIN_AMOUNT.finditer(plain) if m.group() not in _FORM_NUMBERS and not _MONEY_SHAPED_TOKEN.match(plain, m.start())]
+    allowed = set(round(a, 2) for a in money_amounts(plain)) | _sums(money_amounts(" ".join(tokens)))
     low = line.lower()
 
     def check(v, spec, path, item=False):
@@ -419,7 +442,10 @@ def verify(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
         if spec in (F.NUM, F.INT) and not isinstance(v, bool):
             if key in COUNT_WORDS:  # rule 24: a count the line never mentions is left to the engine
                 if re.search(COUNT_WORDS[key], low):
-                    return v
+                    if count_stated(key, v, low):  # rule 30
+                        return v
+                    problems.append(f"{path}: {v} is not in the text")
+                    return _BAD
                 if float(v) == 0 or key != "months_lived":
                     return None
                 problems.append(f"{path}: {v} months is not in the text")
@@ -478,20 +504,78 @@ def unread_amounts(objs: list[dict], line: str) -> list[float]:
     used = set().union(*(_numbers(o) for o in objs)) if objs else set()
     toks = sorted(list(_MONEY_SHAPED_TOKEN.finditer(plain)) + [m for m in _PLAIN_AMOUNT.finditer(plain)
                   if m.group() not in _FORM_NUMBERS and not _MONEY_SHAPED_TOKEN.match(plain, m.start())], key=lambda m: m.start())
-    shaped = [round(float(m.group().replace("$", "").replace(",", "")), 2) for m in toks]
+    shaped = [round(float(m.group().replace("$", "").replace(",", "")), 2) for m in toks] + small_amounts(line)
     per = {a for a, m in zip(shaped, toks) if _PER_PERIOD.search(plain[m.end():m.end() + 20])}
     left = [a for a in shaped if a not in used and a not in per]
     for m in _EXPLAINED.finditer(plain):  # "41,800.00 (the two 1099-NECs plus 800.00 ...)" explains a used total
         if round(float(m.group(1).replace("$", "").replace(",", "")), 2) in used:
             inner = [round(float(t.group().replace("$", "").replace(",", "")), 2) for t in _MONEY_SHAPED_TOKEN.finditer(m.group(2))]
             left = [a for a in left if a not in inner]
-    distinct = sorted(set(shaped))[:16]
+    distinct = sorted(shaped)[:16]  # repeats count: four quarterly 1,479.00 add up to 5,916.00
     for target in used:
         for k in (2, 3, 4):
             for combo in itertools.combinations(distinct, k):
                 if round(sum(combo), 2) == target:
                     left = [a for a in left if a not in combo]
     return left
+
+
+_SMALL = r"(\$?\d{1,2}(?:\.\d\d)?)(?![\d,]|\.\d|\s*(?:months?|years?|days?|hours?|weeks?|%|percent|kids?|children|times)\b)"
+
+
+@functools.lru_cache(maxsize=1)
+def _labeled_small() -> re.Pattern:
+    labels = "|".join(f"(?:{v})" for v in dict.fromkeys(_L.values()))
+    return re.compile(rf"(?:{labels})[\w-]*\s*:?\s*(?:of\s+|was\s+|were\s+|is\s+|totaled\s+)?(?<![\w.,$]){_SMALL}"
+                      rf"|(?<![\w.,$]){_SMALL}\s+(?:on|for|of|in|toward)\s+(?:[\w'-]+\s+){{0,2}}(?:{labels})", re.I)
+
+
+def small_amounts(line: str) -> list[float]:
+    """Rule 32: a plain one or two digit number next to a money label ("advertising 70", "70 of
+    classroom supplies") is an amount too."""
+    plain = _BARE_YEAR.sub(" ", _ANY_DATE.sub(" ", line))
+    return [round(float((m.group(1) or m.group(2)).replace("$", "")), 2) for m in _labeled_small().finditer(plain)]
+
+
+def owner_problems(kind: str, obj: dict, line: str) -> tuple[dict, list[str]]:
+    """Rule 33: whose amount it is, from the words just before it. A 529 contribution belongs to
+    the spouse when a spouse word stands between the amount before it (or the sentence start) and
+    it; else to me. A spouse's business needs a spouse word in the line."""
+    problems = []
+    if kind == "pa" and obj.get("contributions_529"):
+        keep = []
+        for i, c in enumerate(obj["contributions_529"]):
+            at = _amount_at(line, c.get("amount"))
+            if at is None:
+                keep.append(c)
+                continue
+            s0 = max([m.end() for m in _MONEY_SHAPED_TOKEN.finditer(line, 0, at)] + [m.end() for m in _SENTENCE_END.finditer(line, 0, at)], default=0)
+            want = "spouse" if _SPOUSE_WORD.search(line[s0:at]) else "taxpayer"
+            if c.get("owner", "taxpayer") != want:
+                problems.append(f"pa.contributions_529[{i}]: {c.get('amount')} was given by {'my spouse' if want == 'spouse' else 'me'} in the text, not {c.get('owner')}")
+                continue
+            keep.append(c)
+        obj = {**obj, "contributions_529": keep}
+        if not keep:
+            obj.pop("contributions_529")
+    if kind == "business" and obj.get("owner") == "spouse" and not _SPOUSE_WORD.search(line):
+        problems.append("business.owner: spouse is not in the text")
+        obj = {k: v for k, v in obj.items() if k != "owner"}
+    return obj, problems
+
+
+def _amount_at(line: str, v) -> int | None:
+    try:
+        x = round(float(v), 2)
+    except (TypeError, ValueError):
+        return None
+    for m in _MONEY_SHAPED_TOKEN.finditer(line):
+        if round(float(m.group().replace("$", "").replace(",", "")), 2) == x:
+            return m.start()
+    for m in _PLAIN_AMOUNT.finditer(line):
+        if float(m.group()) == x:
+            return m.start()
+    return None
 
 
 def line_coverage(objs: list[dict], line: str) -> list[str]:
@@ -532,6 +616,16 @@ _RELATIVE_WORDS = re.compile(r"\b(?<!single )(mother|father|mom|dad|parents?|gra
 _SELF_NAMES = re.compile(r"^\W*(?:i|me|my|you|myself|self|parent|spouse|husband|wife|mom|dad|mother|father)\b", re.I)
 
 
+_SELF_WORD = re.compile(r"\b(?:I|me|my (?:date of birth|birthday|dob))\b", re.I)
+
+
+def _last_person(words: str) -> str | None:
+    """Who the last person word in a stretch of text names: spouse, self or other (a child or relative)."""
+    hits = [(m.start(), "spouse") for m in _SPOUSE_WORD.finditer(words)] + [(m.start(), "self") for m in _SELF_WORD.finditer(words)]
+    hits += [(m.start(), "other") for m in _CHILD_WORDS.finditer(words)] + [(m.start(), "other") for m in _RELATIVE_WORDS.finditer(words)]
+    return max(hits)[1] if hits else None
+
+
 def date_roles(line: str, have_taxpayer: bool, have_spouse: bool) -> dict:
     """Rule 16: whose birth date each full date in an about-me line is, read by position.
 
@@ -540,7 +634,11 @@ def date_roles(line: str, have_taxpayer: bool, have_spouse: bool) -> dict:
     found = [(m.start(), m.end(), _date(m.group())) for m in _FULL_DATE.finditer(line)]
     roles = {"me": None, "spouse_me": None, "dependents": []}
     spouse_at, rest = _SPOUSE_WORD.search(line), list(found)
-    if not have_spouse and spouse_at:
+    owned = [d for i, d in enumerate(found) if _last_person(line[found[i - 1][1] if i else 0:d[0]]) == "spouse"]
+    if not have_spouse and owned:  # rule 16: the date whose nearest person word is spouse, husband or wife
+        roles["spouse_me"] = owned[0][2]
+        rest.remove(owned[0])
+    elif not have_spouse and spouse_at:
         after = [d for d in found if d[0] > spouse_at.end()]
         if after:
             roles["spouse_me"] = after[0][2]
@@ -637,6 +735,30 @@ def status_problems(kind: str, obj: dict, line: str) -> list[str]:
     return []
 
 
+_ANY_YEAR = re.compile(r"(?<![\d/-])(?:19|20)\d\d(?![\d/-])")
+_NO_DEPENDENTS = re.compile(r"\bno (?:dependents?|kids?|children|child)\b|\b(?:nobody|no one) (?:else )?can claim\b|\bnot (?:a|anyone's) dependent\b", re.I)
+
+
+def about_me_line(line: str) -> bool:
+    """Rule 28: a line that says who is in the household (a status, a birth or a date)."""
+    return bool(_STATUS_WORDS.search(line) or re.search(r"\bborn\b|\bdependents?\b", line, re.I) or _FULL_DATE.search(line))
+
+
+def about_me_coverage(line: str, dependents_read: int) -> list[str]:
+    """Rules 28 and 29: every year in an about-me line belongs to a full date (or repeats the year
+    of one), and a line that names a child or relative gives at least one dependent."""
+    problems = []
+    dated = [(m.start(), m.end()) for m in _FULL_DATE.finditer(line)]
+    years = {str(_date(m.group()))[:4] for m in _FULL_DATE.finditer(line)} | {"2025", "2026"}
+    loose = [m.group() for m in _ANY_YEAR.finditer(line)
+             if not any(a <= m.start() < b for a, b in dated) and m.group() not in years]
+    if loose:
+        problems.append(f"a date in the text was not read: {', '.join(loose)} is not part of a full birth date")
+    if dependents_read == 0 and (_CHILD_WORDS.search(line) or _RELATIVE_WORDS.search(line)) and not _NO_DEPENDENTS.search(line):
+        problems.append("the text names a child or relative but no dependent was read")
+    return problems
+
+
 def about_me_plan(line: str, have_taxpayer: bool, have_spouse: bool) -> list[tuple[str, int | None]]:
     """Rule 12: which about-me questions to ask for this line, and how many dependents."""
     plan: list[tuple[str, int | None]] = []
@@ -712,10 +834,12 @@ def _label_at(line: str, start: int, end: int, labels: re.Pattern) -> str:
     s0 = max([m.end() for m in _SENTENCE_END.finditer(line, 0, start)], default=0)
     m1 = _SENTENCE_END.search(line, end)
     before = list(labels.finditer(line, s0, start))
+    after = labels.search(line, end, m1.start() if m1 else len(line))
+    if after and re.fullmatch(r"\s*(?:on|for|in|toward|towards)\s+(?:[\w'-]+\s+){0,2}", line[end:after.start()], re.I):
+        return after.group()  # rule 31: "337 on advertising" names its own field
     if before:
         last = max(m.end() for m in before)
         return " ".join(m.group() for m in before if m.end() == last)
-    after = labels.search(line, end, m1.start() if m1 else len(line))
     return after.group() if after else ""
 
 

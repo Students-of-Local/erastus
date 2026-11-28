@@ -24,7 +24,7 @@ from assist.core.registry import all_tools
 ours = {t.name for t in all_tools()}
 loaded = ours & set(registry.get_all_tool_names())
 assert loaded == ours, sorted(ours - loaded)
-registry.dispatch("tax_start", {"filing_status": "single", "taxpayer_dob": "1990-01-01"}, task_id="smoke")
+registry.dispatch("tax_start", {"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": "Single, born 1990-01-01."}, task_id="smoke")
 registry.dispatch("tax_add_w2", {"box1": 25000, "box2": 1000}, task_id="smoke")
 out = json.loads(registry.dispatch("tax_compute", {}, task_id="smoke"))
 assert out["key_lines"]["f1040.11a"] == 25000, out

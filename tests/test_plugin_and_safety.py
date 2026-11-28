@@ -31,7 +31,7 @@ def test_plugin_registers_tools_and_skills():
 def test_plugin_sessions_are_separate_and_results_are_json():
     ctx = FakeCtx()
     hermes_plugin.register(ctx)
-    a = json.loads(ctx.tools["tax_start"]({"filing_status": "single", "taxpayer_dob": "1990-01-01"}, task_id="a"))
+    a = json.loads(ctx.tools["tax_start"]({"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": "Single, born 1990-01-01."}, task_id="a"))
     assert a["ok"]
     ctx.tools["tax_add_w2"]({"box1": 20000}, task_id="a")
     b = json.loads(ctx.tools["tax_show_facts"]({}, task_id="b"))

@@ -170,7 +170,7 @@ def test_tax_read_document_tool_records_forms_and_stops_on_unread():
 
     by = {t.name: t for t in T.TOOLS}
     s: dict = {}
-    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1994-08-21"}, s)
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1994-08-21", "text": "Single, born 1994-08-21, no dependents."}, s)
     r = by["tax_read_document"].call({"text": "W-2 from Lakeview Diner LLC: box 1 wages 31,250.00; box 2 federal income tax withheld 1,480.00; box 16 state wages 31,250.00; box 18 local wages 31,250.00; box 19 local income tax 515.63."}, s)
     assert r["read"]["box1"] == 31250.0 and "not_read" not in r
     r = by["tax_read_document"].call({"text": "1098 mortgage interest statement: box 1 mortgage interest 9,000.00. Property tax 3,000.00."}, s)
@@ -274,7 +274,7 @@ def test_tax_add_dependent_guards_rule_17():
     from assist.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
-    by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1987-05-01", "spouse_dob": "1989-12-09"}, s)
+    by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1987-05-01", "spouse_dob": "1989-12-09", "text": "Married filing jointly. Me: born 1987-05-01. Wife: born 1989-12-09. Our son Eli, born 2017-03-03, and my mother Dora, born 1960-05-05, live with us."}, s)
     add = by["tax_add_dependent"].call
     assert "error" in add({"name": "Me", "dob": "1987-05-01"}, s)
     assert "error" in add({"name": "Pat", "dob": "1989-12-09"}, s)
@@ -341,7 +341,7 @@ def test_checked_text_tools_rule_22():
     from assist.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
-    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27"}, s)
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27", "text": "Single, born January 27, 1982, no dependents."}, s)
     by["tax_read_document"].call({"text": "W-2 from Erie Coke Works: box 1 wages 45,620.00; box 2 federal income tax withheld 3,100.00; box 16 state wages 45,620.00; box 18 local wages 45,620.00; box 19 local income tax 752.73; box 20 locality name ERIE CITY."}, s)
     biz = "Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00."
     assert "error" in by["tax_set_deductions"].call({"mortgage_interest": 9000}, s)
@@ -351,7 +351,7 @@ def test_checked_text_tools_rule_22():
     assert by["tax_add_business"].call({"gross_receipts": 2400, "text": biz}, s)["ok"]
     assert by["tax_compute"].call({}, s)["outcome"] == "needs_human"  # 3,900.00 and 400.00 never entered
     s2 = {}
-    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27"}, s2)
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27", "text": "Single, born January 27, 1982, no dependents."}, s2)
     assert by["tax_add_business"].call({"gross_receipts": 2400, "supplies": 3900, "advertising": 400, "text": biz}, s2)["ok"]
     assert not any(u.startswith("could not read") for u in s2["tax_facts"].get("unsupported_documents", []))
     est = "I paid federal estimated tax of 1,500.00 each quarter (6,000.00 total)."
@@ -413,9 +413,112 @@ def test_checked_tools_report_a_moved_amount_rule_27():
     from assist.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
-    by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1980-06-30", "spouse_dob": "1982-02-14"}, s)
+    by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1980-06-30", "spouse_dob": "1982-02-14", "text": "Married filing jointly. Me: born June 30, 1980. Wife: born February 14, 1982. No dependents."}, s)
     line = "Our 2025 property tax bills (county, city and school) total 6,400.00. We gave 3,100.00 by check to our church."
     r = by["tax_set_deductions"].call({"mortgage_interest": 6400, "real_estate_tax": 3100, "text": line}, s)
     assert "error" in r and "belongs under real_estate_tax" in r["error"]
     assert "deductions" not in s["tax_facts"]
     assert by["tax_set_deductions"].call({"real_estate_tax": 6400, "charity_cash": 3100, "text": line}, s)["ok"]
+
+
+def test_slash_dates_and_spouse_by_nearest_word_rule_16():
+    from assist.finance.taxes.extract import about_me_plan, date_roles
+    assert date_roles("Married filing jointly. Me: born 2/16/2002. Spouse: born May 2, 1998.", False, False)["me"] == "2002-02-16"
+    r = date_roles("My wife and I file a joint return. I was born 5/12/2001 and my wife was born March 25, 1968.", False, False)
+    assert (r["me"], r["spouse_me"]) == ("2001-05-12", "1968-03-25")
+    assert ("status", None) in about_me_plan("My wife and I file a joint return. I was born 5/12/2001.", False, False)
+
+
+def test_about_me_coverage_rules_28_29():
+    from assist.finance.taxes.extract import about_me_coverage
+    assert about_me_coverage("I'm unmarried, head of household. My son Hope was born 1/26/2009.", 0)
+    assert about_me_coverage("Single. I was born in 1985 and my birthday is in spring.", 0)[0].startswith("a date in the text was not read")
+    assert about_me_coverage("Married filing jointly, both born in 1991 (me April 12, 1991; my husband August 20, 1991).", 0) == []
+    assert about_me_coverage("Married filing jointly. Me: born 1980-06-30. Nobody can claim me as a dependent. No children.", 0) == []
+    assert about_me_coverage("My son Hope was born 1/26/2009.", 1) == []
+
+
+def test_counts_must_be_stated_rule_30():
+    from assist.finance.taxes.extract import verify
+    line = "box 8 at least half-time checked. I've never claimed an education credit and have no drug felony."
+    obj, problems = verify("f1098t_notes", {"aotc_years_claimed": 7}, line)
+    assert "aotc_years_claimed" not in obj and problems
+    assert verify("f1098t_notes", {"aotc_years_claimed": 0}, line)[0] == {"aotc_years_claimed": 0}
+    line = "Dependent Cal, my son, born March 3, 2014, lived with me all year, has an SSN."
+    assert verify("dependents", {"dependents": [{"name": "Cal", "dob": "2014-03-03", "months_lived": 12}]}, line)[0]["dependents"][0]["months_lived"] == 12
+    assert verify("dependents", {"dependents": [{"name": "Cal", "dob": "2014-03-03", "months_lived": 7}]}, line)[1]
+
+
+def test_label_after_amount_rule_31():
+    from assist.finance.taxes.extract import label_problems
+    obj, problems = label_problems("business", {"supplies": 1920, "advertising": 337}, "I spent $1,920.00 on supplies and 337 on advertising.")
+    assert problems == [] and obj == {"supplies": 1920, "advertising": 337}
+
+
+def test_small_labeled_amounts_count_rule_32():
+    from assist.finance.taxes.extract import unread_amounts
+    line = "Gross receipts 2,400.00. Expenses: supplies 300.00, advertising 70."
+    assert unread_amounts([{"gross_receipts": 2400, "supplies": 300}], line) == [70.0]
+    assert unread_amounts([{"gross_receipts": 2400, "supplies": 300, "advertising": 70}], line) == []
+    assert unread_amounts([{}], "Our two children, ages 10 and 8, lived with us.") == []
+    assert unread_amounts([{"educator_expenses_taxpayer": 50}], "As a teacher I bought 70 of classroom supplies.") == [70.0]
+
+
+def test_repeated_summands_rule_10():
+    from assist.finance.taxes.extract import unread_amounts, verify
+    line = "IRS estimated payments: 246 in April, 246 in June, $246.00 in September and $246 in January."
+    assert verify("payments", {"federal_estimated": 984}, line)[0] == {"federal_estimated": 984}
+    assert unread_amounts([{"federal_estimated": 984}], line) == []
+
+
+def test_owner_from_the_words_before_the_amount_rule_33():
+    from assist.finance.taxes import tools as T
+    from assist.finance.taxes.extract import owner_problems
+    one = "I put 6,995.00 into Owen's PA 529 account."
+    _, problems = owner_problems("pa", {"contributions_529": [{"owner": "spouse", "beneficiary": "Owen", "amount": 6995}]}, one)
+    assert problems
+    both = "PA 529 for Owen: I contributed $1,200 and my wife contributed 900.00."
+    good = {"contributions_529": [{"owner": "taxpayer", "beneficiary": "Owen", "amount": 1200}, {"owner": "spouse", "beneficiary": "Owen", "amount": 900}]}
+    assert owner_problems("pa", good, both) == (good, [])
+    assert owner_problems("business", {"owner": "spouse", "gross_receipts": 5000}, "I run a side business. Gross receipts 5,000.00.")[1]
+    tool = next(t for t in T.TOOLS if t.name == "tax_add_529")
+    out = tool.handler({"owner": "spouse", "beneficiary": "Owen", "amount": 6995, "text": one}, {})
+    assert "error" in out
+
+
+def test_shipped_tools_check_the_household_against_the_words_rule_34():
+    from assist.finance.taxes.tools import TOOLS
+    by = {t.name: t for t in TOOLS}
+    start, add = by["tax_start"].call, by["tax_add_dependent"].call
+    words = "My wife and I file a joint return. I was born 5/12/2001 and my wife was born March 25, 1968. Our kids: Sam (born July 23, 2015) and Ivy (born 2019-02-02)."
+    base = {"filing_status": "mfj", "taxpayer_dob": "2001-05-12", "spouse_dob": "1968-03-25", "text": words}
+    assert "error" in start({k: v for k, v in base.items() if k != "text"}, {})
+    assert "says mfj" in start({**base, "filing_status": "single"}, {})["error"]
+    assert "error" in start({**base, "taxpayer_dob": "1968-03-25", "spouse_dob": "2001-05-12"}, {})
+    assert "error" in start({**base, "text": words.replace("5/12/2001", "in 2001")}, {})
+    s = {}
+    assert start(base, s)["ok"]
+    assert "error" in add({"name": "Sam", "dob": "2015-07-24"}, s)
+    assert "error" in add({"name": "Samuel", "dob": "2015-07-23"}, s)
+    assert add({"name": "Sam", "dob": "2015-07-23"}, s)["ok"]
+    by["tax_add_w2"].call({"box1": 40000, "box16": 40000, "box18": 40000}, s)
+    assert by["tax_compute"].call({}, s)["outcome"] == "needs_human"  # Ivy is in the words and was never added
+    assert add({"name": "Ivy", "dob": "2019-02-02"}, s)["ok"]
+    assert by["tax_compute"].call({}, s)["outcome"] != "needs_human"
+    s2 = {}
+    assert start({"filing_status": "hoh", "taxpayer_dob": "1990-02-10", "text": "Head of household, born February 10, 1990. My daughter lives with me."}, s2)["ok"]
+    by["tax_add_w2"].call({"box1": 30000, "box16": 30000, "box18": 30000}, s2)
+    assert by["tax_compute"].call({}, s2)["outcome"] == "needs_human"  # a child is named and none was added
+
+
+def test_1098t_answers_are_checked_rule_34():
+    from assist.finance.taxes.tools import TOOLS
+    by = {t.name: t for t in TOOLS}
+    s = {}
+    by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "2004-01-01", "text": "Single, born 2004-01-01."}, s)
+    form = "1098-T from Penn State Behrend (me as the student): box 1 5,000.00; box 8 at least half-time checked."
+    read = by["tax_read_document"].call
+    assert "error" in read({"text": form, "aotc_years_claimed": 7}, s)
+    assert "error" in read({"text": form, "aotc_years_claimed": 7, "answers": "I've never claimed an education credit."}, s)
+    assert read({"text": form, "aotc_years_claimed": 1, "answers": "I claimed it once, in 2024."}, s)["ok"]
+    assert s["tax_facts"]["f1098t"][0]["aotc_years_claimed"] == 1

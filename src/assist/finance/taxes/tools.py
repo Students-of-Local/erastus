@@ -8,6 +8,7 @@ transmits a return (SPEC case 13).
 
 from __future__ import annotations
 
+import collections
 import copy
 
 from assist.core.registry import Tool, boolean, integer, num, text
@@ -204,7 +205,8 @@ def _from_text(tool: str, handler):
             kept, p2 = X.label_problems(kind, seen, source)
             p3 = [f"{v:g} belongs under {k}, not {next((j for j, w in seen.items() if w == v), '?')}"
                   for k, v in kept.items() if seen.get(k) != v]  # rule 27 moves are errors here: the call is recorded as given
-            problems += p1 + p2 + p3
+            p4 = X.owner_problems(kind, kept, source)[1]  # rule 33
+            problems += p1 + p2 + p3 + p4
             used.append(kept)
         if problems:
             return {"error": "; ".join(problems) + ". Pass only amounts the text states, each under the field its label names."}
@@ -233,6 +235,78 @@ def note_document(args: dict, session: dict) -> dict:
     return {"ok": True, "saved": args["document"], "note": (known[0] + ": a person must prepare this part.") if known else "Recorded for the human reviewer."}
 
 
+def _words(args: dict) -> str:
+    return " ".join(X.split_documents(str(args.get("text") or "")))
+
+
+def _start_checked(args: dict, session: dict) -> dict:
+    """docs/SPEC-extract.md rule 34: the filing status and birth dates must be the ones the person's
+    words state, read the way rules 16, 23 and 28 read them."""
+    words = _words(args)
+    if not words:
+        return {"error": "text is required: the person's own words about filing status, birth dates and who lives with them, exactly as given."}
+    problems = []
+    said = X.status_from_words(words)
+    if said is None:
+        problems.append("the text does not state a filing status; ask the person and pass their answer")
+    elif said != args.get("filing_status"):
+        problems.append(f"the text says {said}, not {args.get('filing_status')}")
+    roles = X.date_roles(words, False, False)
+    if roles["me"] != args.get("taxpayer_dob"):
+        problems.append(f"taxpayer_dob {args.get('taxpayer_dob')} is not the person's birth date in the text"
+                        + (f" ({roles['me']} is)" if roles["me"] else "; the text gives none"))
+    if (args.get("spouse_dob") or roles["spouse_me"]) and roles["spouse_me"] != args.get("spouse_dob"):
+        problems.append(f"spouse_dob {args.get('spouse_dob')} is not the spouse's birth date in the text"
+                        + (f" ({roles['spouse_me']} is)" if roles["spouse_me"] else "; the text gives none"))
+    problems += [p for p in X.about_me_coverage(words, 1)]  # rule 28; rule 29 is checked at tax_compute
+    if problems:
+        return {"error": "; ".join(problems) + "."}
+    out = start(args, session)
+    if "error" not in out:
+        session["tax_about"] = [_about(words, roles)]
+    return out
+
+
+def _about(words: str, roles: dict) -> dict:
+    return {"text": words, "dependent_dobs": [d["dob"] for d in roles["dependents"]],
+            "names_someone": not X._NO_DEPENDENTS.search(words) and bool(X._CHILD_WORDS.search(words) or X._RELATIVE_WORDS.search(words))}
+
+
+def _dependent_checked(args: dict, session: dict) -> dict:
+    """Rule 34: a dependent's birth date is one the person's words give for someone other than them
+    or their spouse, and the name is in those words."""
+    words = _words(args)
+    about = session.setdefault("tax_about", [])
+    if words and words not in [a["text"] for a in about]:
+        f = _facts(session)
+        mine = {f.get(p, {}).get("dob") for p in ("taxpayer", "spouse")} - {None}
+        roles = X.date_roles(words, True, True)
+        roles["dependents"] = [d for d in roles["dependents"] if d["dob"] not in mine]
+        about.append(_about(words, roles))
+    dobs = [d for a in about for d in a["dependent_dobs"]]
+    if args.get("dob") not in dobs:
+        return {"error": f"dob {args.get('dob')} is not a dependent's birth date in the person's words"
+                         + (f" (those are {', '.join(dobs)})" if dobs else "") + ". Pass their words about this person as text."}
+    if not any(str(args.get("name") or "").strip().lower() in a["text"].lower() for a in about):
+        return {"error": f"name {args.get('name')!r} is not in the person's words. Use the name they gave."}
+    return add_dependent(args, session)
+
+
+def about_coverage(session: dict) -> list[str]:
+    """Rule 34 at tax_compute: every dependent the words give was added (rule 29 for the tools)."""
+    about = session.get("tax_about", [])
+    want = collections.Counter(d for a in about for d in a["dependent_dobs"])
+    have = collections.Counter(d.get("dob") for d in _facts(session).get("dependents", []))
+    out = [X.unreadable(f"dependents in the text were not added: born {', '.join(sorted((want - have).elements()))}")] if want - have else []
+    if not want and not have and any(a["names_someone"] for a in about):
+        out.append(X.unreadable("the text names a child or relative but no dependent was added"))
+    return out
+
+
+_start_checked.unchecked = start
+_dependent_checked.unchecked = add_dependent
+
+
 def read_document(args: dict, session: dict) -> dict:
     """docs/SPEC-extract.md rule 12: code reads a form's labeled boxes, so the model copies no numbers."""
     text = " ".join(X.split_documents(args["text"]))
@@ -246,9 +320,16 @@ def read_document(args: dict, session: dict) -> dict:
     f = _facts(session)
     facts = dict(r["facts"])
     if kind == "f1098t":
-        for k in ("aotc_years_claimed", "completed_four_years", "felony_drug"):
-            if args.get(k) is not None:
-                facts[k] = args[k]
+        given = {k: args[k] for k in ("aotc_years_claimed", "completed_four_years", "felony_drug") if args.get(k) is not None}
+        if given:  # rule 34: the answers are checked against the person's words, as rule 30 checks counts
+            answers = " ".join(X.split_documents(str(args.get("answers") or "")))
+            if not answers:
+                return {"error": "answers is required with aotc_years_claimed, completed_four_years or felony_drug: the person's words, exactly as given."}
+            kept, problems = X.verify("f1098t_notes", given, answers)
+            problems += [f"{k}: {v} is not what the answers say" for k, v in given.items() if k not in kept and v not in (0, False)]
+            if problems:
+                return {"error": "; ".join(dict.fromkeys(problems)) + "."}
+            facts.update(kept)
     if kind == "deductions":
         ded = f.setdefault("deductions", {})
         for k, v in facts.items():
@@ -272,7 +353,7 @@ def read_document(args: dict, session: dict) -> dict:
 
 def do_compute(args: dict, session: dict) -> dict:
     facts = copy.deepcopy(_facts(session))
-    missed = text_coverage(session)
+    missed = text_coverage(session) + about_coverage(session)
     if missed:
         facts.setdefault("unsupported_documents", []).extend(missed)
     out = compute(facts)
@@ -312,16 +393,19 @@ TOOLS = [
         "taxpayer_blind": boolean("blind"), "taxpayer_can_be_claimed": boolean("someone can claim the taxpayer as a dependent"),
         "spouse_dob": text("YYYY-MM-DD, joint returns"), "spouse_blind": boolean("spouse blind"),
         "municipality": text("PA municipality of residence, e.g. ERIE CITY"),
-    }, start, "assist-taxes", ["filing_status", "taxpayer_dob"]),
+        "text": text("the person's own words about filing status, birth dates and who lives with them, exactly as given"),
+    }, _start_checked, "assist-taxes", ["filing_status", "taxpayer_dob", "text"]),
     Tool("tax_add_dependent", "Add one dependent.", {
         "name": text("first name"), "dob": text("YYYY-MM-DD"), "relationship": text("son, daughter, niece..."),
         "months_lived_with_you": integer("months in your home in 2025"), "has_ssn": boolean("has a valid SSN"),
         "full_time_student": boolean("full-time student"), "permanently_disabled": boolean("permanently disabled"),
         "kind": text("dependent type", ["qualifying_child", "qualifying_relative"]),
-    }, add_dependent, "assist-taxes", ["name", "dob"]),
+        "text": text("the person's words about this dependent, when not already in tax_start's text"),
+    }, _dependent_checked, "assist-taxes", ["name", "dob"]),
     Tool("tax_read_document", "Read one tax form from its text (W-2, 1099, 1098-T, 1098-E, 1098). Code reads the boxes; pass the text exactly as written.", {
         "text": text("the form's text, every box"), "aotc_years_claimed": integer("1098-T only: earlier years an education credit was claimed"),
         "completed_four_years": boolean("1098-T only: finished four years of college before 2025"), "felony_drug": boolean("1098-T only: felony drug conviction"),
+        "answers": text("1098-T only: the person's words answering those questions, exactly as given"),
     }, read_document, "assist-taxes", ["text"]),
     Tool("tax_add_w2", "Add one Form W-2. Copy the box numbers exactly.", {
         **_params(F.W2, skip=("box12",)), "box12_code": text("box 12 code letter"), "box12_amount": num("box 12 amount"),

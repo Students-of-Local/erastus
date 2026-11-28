@@ -8,6 +8,7 @@ import copy
 import importlib.util
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -88,6 +89,8 @@ def perfect(msgs, kw, case):
         else:
             src = copy.deepcopy(facts.get(kind, {}))
         obj, _ = X.verify(kind, X.coerce(kind, src)[0], text)
+        if kind in ("deductions", "payments", "pa", "business"):
+            obj = X.label_problems(kind, obj, text)[0]  # a careful reader files each amount under its own label
         return obj
 
     if "kinds" in fmt.get("properties", {}):
@@ -232,3 +235,60 @@ def test_skipped_1098t_notes_still_pass(path, monkeypatch):
     lines, info = run_with(notes_skipper, case, monkeypatch)
     r = judged(case, lines, info)
     assert not r["silent_wrong"], (info["outcome"], H.score(lines, case)["wrong"])
+
+
+def _leaves(v, path=()):
+    if isinstance(v, dict):
+        for k, x in v.items():
+            yield from _leaves(x, path + (k,))
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            yield from _leaves(x, path + (i,))
+    elif isinstance(v, str) and v:
+        yield path, v
+
+
+def _corrupt(v: str, rnd: random.Random) -> str:
+    """One plausible misread: a digit changed, a factor of ten, a near amount, a shifted date."""
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", v):
+        y, m, d = v.split("-")
+        return rnd.choice([f"{int(y) + rnd.choice([-1, 1])}-{m}-{d}", f"{y}-{d}-{m}" if int(d) <= 12 and d != m else f"{y}-{m}-{int(d) % 28 + 1:02d}"])
+    try:
+        x = float(v)
+    except ValueError:
+        return rnd.choice(["single", "mfj", "hoh", "spouse", "taxpayer", "qualifying_relative"])
+    digits = [i for i, ch in enumerate(v) if ch.isdigit()]
+    how = rnd.randrange(4)
+    if how == 0 and digits:
+        i = rnd.choice(digits)
+        return v[:i] + str((int(v[i]) + rnd.randint(1, 9)) % 10) + v[i + 1:]
+    if how == 1:
+        return str(round(x * 10, 2))
+    if how == 2:
+        return str(round(x / 10, 2))
+    return str(round(x + rnd.choice([-1, 1]) * rnd.randint(1, 500), 2))
+
+
+def fuzzer(msgs, kw, case):
+    """Reads like the perfect reader, then misreads one value at random (seeded by the prompt)."""
+    out = perfect(msgs, kw, case)
+    rnd = random.Random(msgs[-1]["content"] + json.dumps(case["facts"], sort_keys=True))
+    if not isinstance(out, dict) or "kinds" in out or rnd.random() < 0.3:
+        return out
+    leaves = list(_leaves(out))
+    if not leaves:
+        return out
+    path, v = rnd.choice(leaves)
+    out = copy.deepcopy(out)
+    node = out
+    for p in path[:-1]:
+        node = node[p]
+    node[path[-1]] = _corrupt(v, rnd)
+    return out
+
+
+@pytest.mark.parametrize("path", CASES, ids=lambda p: p.stem)
+def test_one_misread_value_never_silently_wrong(path, monkeypatch):
+    case = json.loads(path.read_text())
+    lines, info = run_with(fuzzer, case, monkeypatch)
+    assert not judged(case, lines, info)["silent_wrong"], (info["outcome"], H.score(lines, case)["wrong"])
