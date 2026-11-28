@@ -34,6 +34,15 @@ def run(seed: int) -> tuple[list[dict], list[str]]:
     """The failures for one generated case, and the stand-ins that passed it."""
     case = G.make(seed)
     bad, passed = [], []
+    real_chat = H.chat
+    try:
+        _each(case, seed, bad, passed)
+    finally:
+        H.chat = real_chat  # the stand-ins must not leak into other users of the harness
+    return bad, passed
+
+
+def _each(case, seed, bad, passed):
     for name, (fn, must_pass) in STANDINS.items():
         H.chat = lambda model, msgs, _fn=fn, **kw: {"message": {"content": json.dumps(_fn(msgs, kw, case))}}
         try:

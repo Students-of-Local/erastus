@@ -38,8 +38,12 @@ def misfiles(case: dict):
                         if text == line and set(X.schema_for(kind)["properties"]) == set(fmt.get("properties", {})):
                             return {**out, field: str(amt)}
                         return out
+                    real_chat = H.chat
                     H.chat = lambda m, msgs, **kw: {"message": {"content": json.dumps(model(msgs, kw))}}
-                    lines, info = H.run_v3("stand-in", case)
+                    try:
+                        lines, info = H.run_v3("stand-in", case)
+                    finally:
+                        H.chat = real_chat  # never leak the stand-in to other users of the harness
                     yield line, kind, field, amt, P.judged(case, lines, info)["silent_wrong"], H.score(lines, case)["wrong"]
 
 
