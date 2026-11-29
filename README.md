@@ -43,7 +43,7 @@ Skills load as `erastus:taxes`, `erastus:budgeting`, and so on. `scripts/hermes-
 | `giving` | Donation log, IRS record rules, AGI limits, itemize vs standard deduction, 2026 changes, and gifts and Form 709. |
 | `income` | Pay conversions, job offer comparison, tax to set aside on side or extra income, and benefit screeners. |
 | `savings` | Projections under assumptions the person picks, college goal math, kids' accounts compared, and PA 529 deduction. |
-| `aid` | FAFSA Student Aid Index and Pell estimates from published formulas, PA State Grant pointers, benefit screens (SNAP, WIC, school meals, LIHEAP, CHIP, Medicaid) against published income limits, scholarship search terms, and scam check. Never applies for anything. |
+| `aid` | Federal Pell Grant and FAFSA Student Aid Index estimates from published formulas, PA State Grant rules and deadlines, scholarship search terms, FTC scholarship and grant scam checks, and Pennsylvania benefit screens (SNAP, WIC, school meals, LIHEAP heating grants, CHIP, Medicaid) against published income limits. Never applies for anything. |
 | `careers` | Resume and cover letter keywords, coverage, ATS lint, honest bullets, and `.txt` and `.docx` export. |
 | `accounts` | Interface only: a future read-only account reader. No tools yet. |
 

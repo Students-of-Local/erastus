@@ -1,6 +1,6 @@
 # Decision: an extension pack for Hermes Agent, not a fork
 
-Decided 2026-11-27 against Hermes Agent 0.19.0 (installed on chapel1 under mise pipx).
+Decided 2026-11-27 against Hermes Agent 0.19.0 (installed under mise pipx).
 
 ## Choice
 

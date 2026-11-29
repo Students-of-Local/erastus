@@ -51,7 +51,7 @@ never produce a silent wrong, and a perfect reader passes all 36, so v3's ceilin
 
 ## Hardware and models
 
-chapel1, CPU only, 8 cores, 23 GB RAM, shared with other jobs (load 10 to 17 during the runs).
+CPU-only Linux host, 8 cores, 23 GB RAM, shared with other jobs (load 10 to 17 during the runs).
 Ollama with Q4_K_M GGUF builds: LFM3 1.7B (the 1.7B class), LFM2.5 8B-A1B (8B class) and LFM2.5
 24B-A2B (the nearest to the 30B class on this host). No 70B class model fits on this host, so
 that class is not measured.
