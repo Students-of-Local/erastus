@@ -733,3 +733,20 @@ def test_one_form_per_read_rule_43():
     assert [w["box1"] for w in s["tax_facts"]["w2"]] == [61240, 43530]
     twice = read_form("W-2 from A: box 1 wages 10.00; box 2 federal income tax withheld 1.00; box 1 wages 20.00.")
     assert "W-2 box 1 given twice" in twice["problems"]
+
+
+def test_starting_keeps_what_was_read_rule_44():
+    from assist.finance.taxes import tools as T
+    by = {t.name: t for t in T.TOOLS}
+    about = "Single, born 1990-01-01."
+    w2 = "W-2 from Acme: box 1 wages 33,820.00; box 16 state wages 33,820.00."
+    s = {"person_words": [f"{about}\n{w2}"], "words_required": True}
+    assert by["tax_read_document"].call({"text": w2}, s)["ok"]  # the 8B v4 single-w2-low order: form first
+    assert by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": about}, s)["ok"]
+    assert [w["box1"] for w in s["tax_facts"]["w2"]] == [33820]
+    assert by["tax_compute"].call({}, s)["key_lines"]["f1040.11a"] == 33820
+    mfj = "Married filing jointly. Me: born May 1, 1987. My husband: born December 9, 1989."
+    s = {"person_words": [f"{mfj}\n{about}"], "words_required": True}
+    assert by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1987-05-01", "spouse_dob": "1989-12-09", "text": mfj}, s)["ok"]
+    assert by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1990-01-01", "text": about}, s)["ok"]
+    assert "spouse" not in s["tax_facts"]

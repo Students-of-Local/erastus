@@ -121,7 +121,8 @@ def start(args: dict, session: dict) -> dict:
     errors = F.validate({k: v for k, v in f.items()})
     if errors:
         return {"error": "; ".join(errors)}
-    session["tax_facts"] = f
+    kept = {k: v for k, v in session.get("tax_facts", {}).items() if k not in ("filing_status", "taxpayer", "spouse", "local")}
+    session["tax_facts"] = {**kept, **f}  # rule 44: the profile is replaced, what was read stays
     return _ok(session, "profile")
 
 

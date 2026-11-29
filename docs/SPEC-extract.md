@@ -398,6 +398,13 @@ not. Rules 8 to 12 trade coverage for that.
     `mfj-two-earners-1-child` on 75daabb: after both W-2s were read, the model passed both W-2s
     in one text; the reader kept the first W-2's employer and the second W-2's boxes, the spouse's
     wages were counted twice and the return was prepared (a silent wrong).
+44. Starting keeps what was read. `tax_start` sets the profile only: `filing_status`,
+    `taxpayer`, `spouse` and `local` are replaced, and a spouse or municipality the new call
+    leaves out is removed. Forms, dependents, deductions, payments and every other fact already
+    entered stay, so the order of calls never changes the return. Found on the 8B v4 run of
+    `single-w2-low` on da41611: the model read the W-2 first and then called `tax_start`, which
+    replaced the facts and dropped the W-2; the return was prepared with wages of 0 (a silent
+    wrong). Rule 42 did not stop it, because the W-2 text had been accepted.
 
 ## Cases
 
@@ -548,5 +555,7 @@ not. Rules 8 to 12 trade coverage for that.
 | `tax_read_document` with `W-2 from A: box 1 wages 10.00. W-2 from B: box 1 wages 20.00.` | error, nothing saved (rule 43) |
 | `read_form` on one W-2 line with box 1 given twice | a problem naming box 1, so the return stops (rule 43) |
 | one W-2 read, then the same text in upper case with doubled spaces | saved `nothing`, still one W-2 (rules 39 and 43) |
+| a W-2 read, then `tax_start` | the W-2 is still in the facts and counted (rule 44) |
+| `tax_start` mfj with a spouse, then `tax_start` single with no spouse | no spouse in the facts (rule 44) |
 | text `I am a single parent, head of household, born September 9, 1988.` against words `Single parent, head of household, born September 9, 1988. Two sons ...` | error quoting `Single parent, head of household, born September 9, 1988. Two sons ...` (rule 40) |
 | `tax_start` filing_status `head_of_household` with words saying head of household | saved as `hoh` (rule 40) |
