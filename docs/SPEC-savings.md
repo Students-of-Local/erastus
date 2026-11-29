@@ -1,6 +1,6 @@
 # SPEC: savings (saving for kids and other goals)
 
-Package `assist.finance.savings`, tool prefix `save_`. Written before code. Every case in section
+Package `erastus.finance.savings`, tool prefix `save_`. Written before code. Every case in section
 4 is a test in `tests/test_savings.py`.
 
 ## 1. Sources (all read on 2026-11-27)
@@ -18,7 +18,7 @@ Package `assist.finance.savings`, tool prefix `save_`. Written before code. Ever
 | pa40in | 2025 PA-40 Instructions | https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40in.pdf |
 | finra2111 | FINRA Rule 2111, Suitability | https://www.finra.org/rules-guidance/rulebooks/finra-rules/2111 |
 
-Figures live in `src/assist/finance/savings/data/savings.toml` with `src` and `at`.
+Figures live in `src/erastus/finance/savings/data/savings.toml` with `src` and `at`.
 
 ## 2. Rules
 

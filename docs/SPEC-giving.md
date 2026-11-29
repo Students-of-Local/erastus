@@ -1,6 +1,6 @@
 # SPEC: giving (charitable donations and gifts to people)
 
-Package `assist.finance.giving`, tool prefixes `give_` (charity) and `gift_` (gifts to people).
+Package `erastus.finance.giving`, tool prefixes `give_` (charity) and `gift_` (gifts to people).
 Written before code. Every case in section 4 is a test in `tests/test_giving.py`.
 
 ## 1. Sources (all read on 2026-11-27)
@@ -21,7 +21,7 @@ Written before code. Every case in section 4 is a test in `tests/test_giving.py`
 | painh | PA Department of Revenue, Inheritance Tax | https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/inheritance-tax |
 | teos | IRS Tax Exempt Organization Search (IRS.gov/TEOS, cited in p526 page 3) | https://www.irs.gov/charities-non-profits/tax-exempt-organization-search |
 
-Every figure lives in `src/assist/finance/giving/data/giving.toml` with `src` and `at`.
+Every figure lives in `src/erastus/finance/giving/data/giving.toml` with `src` and `at`.
 
 ## 2. Rules
 

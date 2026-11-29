@@ -4,9 +4,9 @@ from decimal import Decimal
 
 import pytest
 
-from assist.core.registry import by_name
-from assist.finance.savings import engine as E
-from assist.finance.savings import tools as T
+from erastus.core.registry import by_name
+from erastus.finance.savings import engine as E
+from erastus.finance.savings import tools as T
 
 TOOLS = by_name(T.TOOLS)
 
@@ -135,7 +135,7 @@ def test_case21_bad_owner():
 
 
 def test_case22_tie_in_to_tax_add_529():
-    from assist.finance.taxes import tools as tax_tools
+    from erastus.finance.taxes import tools as tax_tools
     out = call("save_pa_529_deduction", {"contributions": [{"beneficiary": "A", "amount": 12000}, {"beneficiary": "A", "amount": 10000}]})
     assert [{k: v for k, v in c.items() if k != "text"} for c in out["tax_add_529_calls"]] == [{"owner": "taxpayer", "beneficiary": "A", "amount": 22000.0}]
     assert "tax_add_529" in out["next"]

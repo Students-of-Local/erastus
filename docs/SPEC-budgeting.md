@@ -5,7 +5,7 @@ The skill plans and explains. It never moves money, pays a bill or signs in anyw
 
 ## 1. Rules
 
-1. Every number comes from `assist.finance.budgeting.engine`. The model never adds, divides or
+1. Every number comes from `erastus.finance.budgeting.engine`. The model never adds, divides or
    converts a frequency itself.
 2. Money is kept in whole cents (int). Every money value a tool returns is a string with two
    decimals, no `$` and no commas, for example `"1134.10"`. Negative values start with `-`.
@@ -49,8 +49,8 @@ The skill plans and explains. It never moves money, pays a bill or signs in anyw
     `overruns` lists categories with actual > planned, largest first. `short` lists `savings` and
     `debt` where actual < planned (less saved or paid than planned). Categories left out are not
     compared.
-15. Persistence: `budget_save` writes `$ASSIST_HOME/budgets/<name>.json` (default
-    `~/.local/share/assist`), directory mode 0700, file mode 0600, written atomically. Names match
+15. Persistence: `budget_save` writes `$ERASTUS_HOME/budgets/<name>.json` (default
+    `~/.local/share/erastus`), directory mode 0700, file mode 0600, written atomically. Names match
     `[a-z0-9_-]{1,40}`. `budget_load` replaces the session budget. No secrets are stored.
 16. Bad input returns `{"error": ...}` saying how to fix it. Nothing raises for bad input.
 
@@ -166,7 +166,7 @@ Budget A (used by cases 2 to 8):
 | 13 | Goal 1000 by 2026-01-10, as_of 2026-01-15 | months_left 0, monthly_needed `1000.00`, one `review` flag |
 | 14 | `monthly_needed` round up: goal 1000 in 3 months | `333.34` |
 | 15 | Bad calls: frequency `daily`; amount -5; category `fun`; repeat name `rent`; contribution 0; target_date `soon`; unknown goal name | each returns `error` naming the fix (allowed list, must be 0 or more, and so on); session unchanged |
-| 16 | Save Budget A as `home` with ASSIST_HOME set to a temp dir, clear session, load `home` | file `budgets/home.json` exists with mode 0600; directory mode 0700; loaded summary equals case 2 |
+| 16 | Save Budget A as `home` with ERASTUS_HOME set to a temp dir, clear session, load `home` | file `budgets/home.json` exists with mode 0600; directory mode 0700; loaded summary equals case 2 |
 | 17 | Save with name `../x`; load name `missing` | both return `error`; no file written outside `budgets/` |
 | 18 | No word in a tool name (split on `_`) is pay, transfer, send, submit or move | true |
 | 19 | Budget C: start 2026-01-01, months 1, start_balance 100; Job 1000 biweekly next_date 2026-01-09; Rent 1200 monthly next_date 2026-01-01 needs; Groceries 100 weekly next_date 2026-01-03 needs | total_in `2000.00`, total_out `1700.00`, end_balance `400.00`, lowest `-1200.00` on 2026-01-03, first_short 2026-01-01, short_days 23 (Jan 23 counts: rent and groceries cleared, pay not yet in), cushion_needed `1200.00`, works false, events 8 |

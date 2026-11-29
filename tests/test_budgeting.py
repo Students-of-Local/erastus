@@ -10,9 +10,9 @@ from fractions import Fraction
 
 import pytest
 
-from assist.core.registry import all_tools, by_name
-from assist.finance.budgeting import engine as E
-from assist.finance.budgeting import tools as T
+from erastus.core.registry import all_tools, by_name
+from erastus.finance.budgeting import engine as E
+from erastus.finance.budgeting import tools as T
 
 TOOLS = by_name(T.TOOLS)
 AS_OF = "2026-01-15"
@@ -205,7 +205,7 @@ def test_case15_remove_item():
 
 
 def test_case16_save_and_load(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASSIST_HOME", str(tmp_path))
+    monkeypatch.setenv("ERASTUS_HOME", str(tmp_path))
     s = add_goals(budget_a())
     r = call(s, "budget_save", name="home")
     path = tmp_path / "budgets" / "home.json"
@@ -219,13 +219,13 @@ def test_case16_save_and_load(tmp_path, monkeypatch):
 
 
 def test_case16_default_name(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASSIST_HOME", str(tmp_path))
+    monkeypatch.setenv("ERASTUS_HOME", str(tmp_path))
     call(budget_a(), "budget_save")
     assert (tmp_path / "budgets" / "budget.json").is_file()
 
 
 def test_case17_bad_names(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASSIST_HOME", str(tmp_path))
+    monkeypatch.setenv("ERASTUS_HOME", str(tmp_path))
     assert "error" in call(budget_a(), "budget_save", name="../x")
     assert "error" in call({}, "budget_load", name="missing")
     assert not (tmp_path / "x.json").exists()

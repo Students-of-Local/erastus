@@ -6,10 +6,10 @@ from fractions import Fraction as F
 
 import pytest
 
-from assist.core.registry import all_tools, by_name
-from assist.finance.debts import appendix_j as J
-from assist.finance.debts import engine as E
-from assist.finance.debts.rules import RULES
+from erastus.core.registry import all_tools, by_name
+from erastus.finance.debts import appendix_j as J
+from erastus.finance.debts import engine as E
+from erastus.finance.debts.rules import RULES
 
 d = date
 Z = F(0)
@@ -448,7 +448,7 @@ def test_case47_every_table_cited():
 def test_no_dashes_in_skill_files():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    files = list((root / "src/assist/finance/debts").rglob("*.*")) + list((root / "src/assist/finance/accounts").rglob("*.*"))
+    files = list((root / "src/erastus/finance/debts").rglob("*.*")) + list((root / "src/erastus/finance/accounts").rglob("*.*"))
     files += [root / "docs/SPEC-debts.md", Path(__file__)]
     for p in files:
         if p.suffix in (".py", ".md", ".toml"):

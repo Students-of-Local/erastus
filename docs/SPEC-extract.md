@@ -1,6 +1,6 @@
 # Spec: document extraction for small models (eval variant v3)
 
-`src/assist/finance/taxes/extract.py`. The code does everything code can do without guessing.
+`src/erastus/finance/taxes/extract.py`. The code does everything code can do without guessing.
 The model fills one small schema for one document at a time.
 
 ## Why

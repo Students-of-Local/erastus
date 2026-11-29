@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REL=${1:?usage: scripts/new-skill.sh <area/skill> <tool_prefix>}; PREFIX=${2:?tool prefix}
-NAME=$(basename "$REL"); DIR="src/assist/$REL"; MOD="assist.${REL//\//.}.tools"
+NAME=$(basename "$REL"); DIR="src/erastus/$REL"; MOD="erastus.${REL//\//.}.tools"
 [ -e "$DIR" ] && { echo "$DIR exists" >&2; exit 1; }
 mkdir -p "$DIR/data"
 : > "$DIR/__init__.py"
@@ -30,14 +30,14 @@ PY
 cat > "$DIR/tools.py" <<PY
 """Tools for the $NAME skill."""
 
-from assist.core.registry import Tool, text
+from erastus.core.registry import Tool, text
 
 
 def hello(args: dict, session: dict) -> dict:
     return {"ok": True, "echo": args.get("name", "")}
 
 
-TOOLS = [Tool("${PREFIX}_hello", "Say hello.", {"name": text("a name")}, hello, "assist-$NAME")]
+TOOLS = [Tool("${PREFIX}_hello", "Say hello.", {"name": text("a name")}, hello, "erastus-$NAME")]
 PY
 cat > "docs/SPEC-$NAME.md" <<MD
 # $NAME spec
@@ -55,11 +55,11 @@ cat > "docs/SPEC-$NAME.md" <<MD
 | --- | --- | --- |
 MD
 cat > "tests/test_$NAME.py" <<PY
-from assist.core.registry import all_tools
+from erastus.core.registry import all_tools
 
 
 def test_tools_load():
     assert any(t.name == "${PREFIX}_hello" for t in all_tools(["$NAME"]))
 PY
-grep -q "\"$MOD\"" src/assist/core/registry.py || sed -i "s|^SKILL_MODULES = \[|SKILL_MODULES = [\n    \"$MOD\",|" src/assist/core/registry.py
+grep -q "\"$MOD\"" src/erastus/core/registry.py || sed -i "s|^SKILL_MODULES = \[|SKILL_MODULES = [\n    \"$MOD\",|" src/erastus/core/registry.py
 echo "created $DIR, docs/SPEC-$NAME.md and tests/test_$NAME.py; registered $MOD"

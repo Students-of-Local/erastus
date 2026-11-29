@@ -29,16 +29,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from assist.finance.taxes import facts as F  # noqa: E402
-from assist.finance.taxes import extract as X  # noqa: E402
-from assist.finance.taxes import tools as T  # noqa: E402
-from assist.finance.taxes.engine import compute  # noqa: E402
+from erastus.finance.taxes import facts as F  # noqa: E402
+from erastus.finance.taxes import extract as X  # noqa: E402
+from erastus.finance.taxes import tools as T  # noqa: E402
+from erastus.finance.taxes.engine import compute  # noqa: E402
 
 SCORED = ["f1040.11a", "f1040.15", "f1040.16", "f1040.24", "f1040.27a", "f1040.28", "f1040.34", "f1040.37",
           "pa40.12", "pa40.21", "eit.9", "lst.owed"]
 OLLAMA = "http://127.0.0.1:11434/api/chat"
 THINK: bool | None = False  # thinking models spend the token budget thinking; off unless --think
-SKILL = (ROOT / "src/assist/finance/taxes/SKILL.md").read_text().split("---", 2)[2]
+SKILL = (ROOT / "src/erastus/finance/taxes/SKILL.md").read_text().split("---", 2)[2]
 SKILL_V1 = (ROOT / "evals/harness/prompts/skill-v1.md").read_text().split("---", 2)[2]  # frozen: v0 and v1 measure the kit before tax_read_document
 def _unchecked(t):
     """The tool as it was before SPEC-extract rule 22: no text argument, no checks."""

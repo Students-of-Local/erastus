@@ -6,7 +6,7 @@ contacts a creditor, and no tool here can.
 
 ## 1. Rules
 
-1. Every number the skill reports comes from `assist.finance.debts.engine`. A model never adds,
+1. Every number the skill reports comes from `erastus.finance.debts.engine`. A model never adds,
    multiplies or estimates interest itself.
 2. Money is kept in whole cents (Python `int`) inside the engine. Inputs arrive in dollars and
    are converted with `cents(x)` (round half up to the cent). Every interest charge is rounded

@@ -6,7 +6,7 @@ person qualifies for a benefit, and gives no advice beyond the math.
 
 ## 1. Rules
 
-1. Every number comes from `assist.finance.income.engine`. The model does no arithmetic.
+1. Every number comes from `erastus.finance.income.engine`. The model does no arithmetic.
 2. Hourly to pay: `annual = rate * hours_per_week * 52`, half up to the cent. Each paycheck is
    `annual / periods` half up to the cent: weekly 52, biweekly 26, semimonthly 24, monthly 12.
    Money values are two-decimal strings (as in SPEC-budgeting rule 2). All pay is gross (before
@@ -22,7 +22,7 @@ person qualifies for a benefit, and gives no advice beyond the math.
    Adding an offer with an existing name (any case) replaces it in place. At least 2 offers are
    needed to compare. The result names the highest net_yearly and carries the note "math only,
    not advice".
-6. Set-aside uses tax year 2025 and calls `assist.finance.taxes.engine.compute` twice: once with
+6. Set-aside uses tax year 2025 and calls `erastus.finance.taxes.engine.compute` twice: once with
    the base facts, once with the extra income added. Extra income is whole dollars (`whole`),
    above 0.
 7. Base facts come from the taxes skill session (`use_tax_facts` true, session key

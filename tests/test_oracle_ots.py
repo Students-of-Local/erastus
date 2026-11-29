@@ -4,7 +4,7 @@ tools/ots_adapter.py fills OTS's own templates from our facts, runs the binaries
 lines to our keys. Every line both sides print must be equal, except the pairs listed in KNOWN,
 each explained in docs/EVALS-oracles.md. A KNOWN entry is exact: if the difference changes or
 goes away, the test fails so the list stays true. Skips when the OTS binaries are absent (set
-ASSIST_OTS_DIR to the OpenTaxSolver2025_23.07_linux64 folder).
+ERASTUS_OTS_DIR to the OpenTaxSolver2025_23.07_linux64 folder).
 """
 
 import json
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import ots_adapter as O  # noqa: E402
 import untocaesar_adapter as U  # noqa: E402
 
-from assist.finance.taxes.engine import compute  # noqa: E402
+from erastus.finance.taxes.engine import compute  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not O.available(), reason=f"OpenTaxSolver binaries not found under {O.ots_dir()}/mybin")
 

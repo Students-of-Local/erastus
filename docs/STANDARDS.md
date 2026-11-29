@@ -24,7 +24,7 @@ not read in full from the official document in this build and must be confirmed 
 
 | Standard | What it requires | How the kit meets it | Status |
 | --- | --- | --- | --- |
-| FTC Safeguards Rule, 16 CFR part 314 (tax preparers are financial institutions under it) and IRS Pub 4557 | A written security plan, access control, encryption, least data | Local-first: no network calls in any skill; data files are written mode 0600 under `$ASSIST_HOME`; no tool stores SSNs (the schema has no SSN field); credentials only through the OS keyring protocol in `finance/accounts/interface.py` | Enforced for SSN absence and file mode; a written plan is the operator's job |
+| FTC Safeguards Rule, 16 CFR part 314 (tax preparers are financial institutions under it) and IRS Pub 4557 | A written security plan, access control, encryption, least data | Local-first: no network calls in any skill; data files are written mode 0600 under `$ERASTUS_HOME`; no tool stores SSNs (the schema has no SSN field); credentials only through the OS keyring protocol in `finance/accounts/interface.py` | Enforced for SSN absence and file mode; a written plan is the operator's job |
 
 ## Debt and credit
 

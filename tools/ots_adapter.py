@@ -1,6 +1,6 @@
 """Run OpenTaxSolver 2025 (v23.07) on this engine's facts and return OTS's lines under our keys.
 
-OTS binaries: $ASSIST_OTS_DIR/mybin/{US_1040_Sched_C,US_1040_Sched_SE,US_1040,f8812,PA_40}.
+OTS binaries: $ERASTUS_OTS_DIR/mybin/{US_1040_Sched_C,US_1040_Sched_SE,US_1040,f8812,PA_40}.
 The order follows how a person would use OTS:
 
 1. Schedule C for each business, then Schedule SE for each owner, from OTS's own Schedule C.
@@ -76,7 +76,7 @@ class OTSError(RuntimeError):
 
 
 def ots_dir() -> Path:
-    return Path(os.environ.get("ASSIST_OTS_DIR", DEFAULT_DIR))
+    return Path(os.environ.get("ERASTUS_OTS_DIR", DEFAULT_DIR))
 
 
 def available() -> bool:
@@ -216,7 +216,7 @@ def compute_ots(facts: dict, ours: dict[str, int]) -> dict[str, int]:
     people = ["taxpayer"] + (["spouse"] if status == "mfj" else [])
     w2 = facts.get("w2", [])
     res: dict[str, int] = {}
-    with tempfile.TemporaryDirectory(prefix="ots_", dir=os.environ.get("ASSIST_OTS_WORK")) as tmp:
+    with tempfile.TemporaryDirectory(prefix="ots_", dir=os.environ.get("ERASTUS_OTS_WORK")) as tmp:
         work = Path(tmp)
         profit = {"taxpayer": Decimal(0), "spouse": Decimal(0)}
         businesses = list(facts.get("businesses", []))
@@ -372,7 +372,7 @@ def compare(ours: dict[str, int], theirs: dict[str, int]) -> dict[str, tuple[int
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-    from assist.finance.taxes.engine import compute
+    from erastus.finance.taxes.engine import compute
 
     facts = json.loads(Path(sys.argv[1]).read_text())
     facts = facts.get("facts", facts)

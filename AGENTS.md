@@ -20,5 +20,4 @@ A change is done when `scripts/doctor.sh` prints no FAIL line.
 - No tool may file, submit, pay, transfer, send or sign in (`tests/test_plugin_and_safety.py`).
 - Invented data only in tests and evals. Never commit real returns, statements or resumes.
 - No em dashes or en dashes in any file.
-- Keep the package token `assist` rename-safe: do not use the word as a verb in prose
-  (docs/RENAME.md).
+- Keep the package token `erastus` rename-safe (docs/RENAME.md).

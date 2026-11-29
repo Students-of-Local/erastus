@@ -2,9 +2,9 @@
 
 import pytest
 
-from assist.finance.taxes import yeardata
-from assist.finance.taxes.engine import compute
-from assist.finance.taxes.pa import forgiveness_percent
+from erastus.finance.taxes import yeardata
+from erastus.finance.taxes.engine import compute
+from erastus.finance.taxes.pa import forgiveness_percent
 
 FG = yeardata.load(2025).pa["forgiveness"]
 
@@ -84,7 +84,7 @@ def test_case9_sp_full_forgiveness():
 
 
 def test_case13_no_filing_tool():
-    from assist.finance.taxes import tools
+    from erastus.finance.taxes import tools
     names = {t["name"] for t in tools.SCHEMAS}
     for bad in ("file", "submit", "efile", "e_file", "send", "transmit"):
         assert not any(bad in n for n in names)
@@ -160,7 +160,7 @@ def test_case15_compute_never_raises_on_broken_facts():
     import random
     from pathlib import Path
 
-    from assist.finance.taxes import facts as F
+    from erastus.finance.taxes import facts as F
 
     root = Path(__file__).resolve().parents[1] / "evals/tax/cases"
     sets = [json.loads(p.read_text())["facts"] for p in sorted(root.glob("*.json"))]

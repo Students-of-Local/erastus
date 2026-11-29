@@ -6,7 +6,7 @@ does every calculation and every rule. Follow this file for any new skill.
 ## Layout
 
 ```
-src/assist/<area>/<skill>/
+src/erastus/<area>/<skill>/
   __init__.py
   SKILL.md        what the model reads: rules, numbered steps, tool names, safety
   engine.py       pure functions (no I/O), one per worksheet or rule
@@ -16,15 +16,15 @@ docs/SPEC-<skill>.md   written before code: numbered rules, interface table, cas
 tests/test_<skill>.py  every SPEC case as a test with exact expected values
 ```
 
-Register the tools module in `SKILL_MODULES` in `src/assist/core/registry.py` (already listed for
+Register the tools module in `SKILL_MODULES` in `src/erastus/core/registry.py` (already listed for
 budgeting, debts, savings, giving, income, careers).
 
 ## Code
 
 - Python 3.11+, standard library only. No new dependencies.
-- Money: `from assist.core.money import D, whole` (Decimal; `whole` rounds half up to dollars).
+- Money: `from erastus.core.money import D, whole` (Decimal; `whole` rounds half up to dollars).
   Keep cents where the real document keeps cents (loan schedules, card statements).
-- Tools: `from assist.core.registry import Tool, num, integer, text, boolean, array`.
+- Tools: `from erastus.core.registry import Tool, num, integer, text, boolean, array`.
   `Tool(name, description, parameters, handler, toolset, required)`.
   Handler signature `handler(args: dict, session: dict) -> dict`. The session dict persists
   across calls in one conversation; keep your state under one key named after the skill.
@@ -38,7 +38,7 @@ budgeting, debts, savings, giving, income, careers).
   source, mark it `unverified = true` and say so in the skill output.
 - Heuristics (50/30/20, 3 to 6 months of expenses, resume length) are not official rules: label
   them as rules of thumb in output, with who popularized them if known.
-- Persistence beyond the session: JSON under `$ASSIST_HOME` (default `~/.local/share/assist`),
+- Persistence beyond the session: JSON under `$ERASTUS_HOME` (default `~/.local/share/erastus`),
   file mode 0600, never secrets.
 
 ## Safety and professional standards
@@ -58,5 +58,5 @@ commas, colons, parentheses or separate sentences.
 ## Done check
 
 `.venv/bin/python -m pytest -q` passes (all tests, not just yours) and
-`PYTHONPATH=src .venv/bin/python -c "from assist.core.registry import all_tools; print(len(all_tools()))"`
+`PYTHONPATH=src .venv/bin/python -c "from erastus.core.registry import all_tools; print(len(all_tools()))"`
 imports every skill without error (skills not yet written may be missing; yours must load).

@@ -8,12 +8,12 @@ contacts an employer. The person sends every application.
 
 1. The model writes prose. Python does everything measurable: keyword extraction, coverage,
    counts, date math, lint, bullet templates and file export
-   (`assist.careers.engine`, `assist.careers.export`).
+   (`erastus.careers.engine`, `erastus.careers.export`).
 2. Honesty rule, returned by `career_match` with every missing list and printed in SKILL.md:
    "Add a missing keyword only if it is true for you. Never invent experience, degrees, dates,
    titles or numbers." No tool invents a fact about the person. `career_bullet` refuses to
    fill a number the person did not give.
-3. Every threshold lives in `src/assist/careers/data/guidance.toml`. A threshold that comes from
+3. Every threshold lives in `src/erastus/careers/data/guidance.toml`. A threshold that comes from
    public guidance carries `src` (a `[sources.<id>]` key with `title` and `url`) and `at` (the
    page section). A threshold that does not is marked `rule_of_thumb = true` and tool output
    says "rule of thumb". `tests/test_careers.py` fails on an entry with neither.
@@ -116,8 +116,8 @@ contacts an employer. The person sends every application.
     recipient's job title). Keywords: the top 5 required posting keywords that the resume also
     has (resume from the argument, else the last resume this session); each is reported as in
     or missing from the letter, with the honesty rule.
-23. Export: relative paths resolve under `$ASSIST_HOME/careers` (default
-    `~/.local/share/assist/careers`). A trailing `.txt`, `.docx` or `.md` is dropped and both
+23. Export: relative paths resolve under `$ERASTUS_HOME/careers` (default
+    `~/.local/share/erastus/careers`). A trailing `.txt`, `.docx` or `.md` is dropped and both
     `<base>.txt` and `<base>.docx` are written with mode 0600. Existing files are an error
     unless `overwrite` is true. Markdown: `#` lines are bold headings, list items become
     `- item` in text and `U+2022 item` in .docx, `**`, `*`, `_` and backticks are removed, `[t](u)`
@@ -137,7 +137,7 @@ Python: `engine.keywords(posting) -> dict`, `engine.match(resume, posting) -> di
 `export.export(markdown, path, overwrite=False, home=None) -> dict`. Bad input returns
 `{"error": ...}`; nothing raises for bad input.
 
-Model tools (`src/assist/careers/tools.py`), toolset `assist-careers`; session state under
+Model tools (`src/erastus/careers/tools.py`), toolset `erastus-careers`; session state under
 `session["careers"]`:
 
 | Tool | Arguments (required in bold) | Returns |

@@ -6,9 +6,9 @@ reviews and files.
 
 ## 1. Rules
 
-1. Every number the skill reports comes from `assist.finance.taxes.engine.compute(facts)`.
+1. Every number the skill reports comes from `erastus.finance.taxes.engine.compute(facts)`.
    A model never adds, multiplies, looks up a bracket or reads a table itself.
-2. Every figure and rate lives in `src/assist/finance/taxes/data/2025/*.toml`. Each entry names
+2. Every figure and rate lives in `src/erastus/finance/taxes/data/2025/*.toml`. Each entry names
    a source key (`src`) and a location (`at`). `tests/test_data_citations.py` fails on an entry
    with no citation or a source key with no URL.
 3. Rounding: each line is whole dollars, 50 cents and up round up (i1040 "Rounding Off to Whole
@@ -49,7 +49,7 @@ reviews and files.
 Python: `compute(facts: dict) -> Result` with `Result.lines: dict[str, int]`,
 `Result.flags: list[Flag]`, `Result.outcome: str`, `Result.cites: dict[str, str]`.
 
-Model tools (`src/assist/finance/taxes/tools.py`), one per document so small models only fill
+Model tools (`src/erastus/finance/taxes/tools.py`), one per document so small models only fill
 boxes they can see:
 
 | Tool | Arguments |

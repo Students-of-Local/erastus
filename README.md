@@ -1,4 +1,4 @@
-# assist
+# erastus
 
 A local-first personal finance and careers kit for [Hermes Agent](https://github.com/NousResearch/hermes-agent).
 It prepares and explains. It never files a return, moves money, signs in to an account or sends anything.
@@ -19,20 +19,20 @@ Then enable the plugin in `~/.hermes/config.yaml` and restart Hermes:
 
 ```yaml
 plugins:
-  enabled: [assist]
+  enabled: [erastus]
 ```
 
-Skills load as `assist:taxes`, `assist:budgeting` and so on. `scripts/hermes-smoke.sh` checks the
+Skills load as `erastus:taxes`, `erastus:budgeting` and so on. `scripts/hermes-smoke.sh` checks the
 plugin in a throwaway Hermes home without touching yours.
 
 ## Use without Hermes
 
 ```sh
-.venv/bin/assist tools                            # list every tool and its arguments
-.venv/bin/assist tax examples/facts-single.json   # compute a return from a facts file (invented data)
-.venv/bin/assist call budget_add_income '{"name": "Job", "amount": 1100, "frequency": "biweekly"}'
-.venv/bin/assist call budget_summary '{}'
-.venv/bin/assist reset                            # forget the CLI session
+.venv/bin/erastus tools                            # list every tool and its arguments
+.venv/bin/erastus tax examples/facts-single.json   # compute a return from a facts file (invented data)
+.venv/bin/erastus call budget_add_income '{"name": "Job", "amount": 1100, "frequency": "biweekly"}'
+.venv/bin/erastus call budget_summary '{}'
+.venv/bin/erastus reset                            # forget the CLI session
 ```
 
 ## Skills

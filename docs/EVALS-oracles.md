@@ -1,6 +1,6 @@
 # Tax engine oracles
 
-Two independent programs check the 2025 tax engine (`src/assist/finance/taxes/`): UntoCaesar
+Two independent programs check the 2025 tax engine (`src/erastus/finance/taxes/`): UntoCaesar
 (SPEC case 10) and OpenTaxSolver (SPEC case 11). The published IRS worked examples (SPEC case 12)
 are a third check. This page lists every place where we differ from an oracle and why. The tests
 treat this list as exact, so a difference that is not listed here fails.
@@ -20,12 +20,12 @@ Pub 4491 was not available offline, so the worked examples come from Pub 596 and
 
 ## Setup
 
-- UntoCaesar: `ASSIST_UNTOCAESAR_DIR` (default `~/Projects/UntoCaesar`), read only. Inputs
+- UntoCaesar: `ERASTUS_UNTOCAESAR_DIR` (default `~/Projects/UntoCaesar`), read only. Inputs
   are converted by `tools/untocaesar_adapter.py`.
-- OpenTaxSolver: `ASSIST_OTS_DIR` points at the `OpenTaxSolver2025_23.07_linux64` folder.
+- OpenTaxSolver: `ERASTUS_OTS_DIR` points at the `OpenTaxSolver2025_23.07_linux64` folder.
   `tools/ots_adapter.py` fills OTS's own templates in their order, runs `US_1040_Sched_C`,
   `US_1040_Sched_SE`, `US_1040`, `f8812` and `PA_40`, and maps the output to our line keys.
-  `ASSIST_OTS_WORK` sets the scratch folder. Both tests skip when their oracle is absent.
+  `ERASTUS_OTS_WORK` sets the scratch folder. Both tests skip when their oracle is absent.
 
 ## What OTS does not check
 

@@ -2,7 +2,7 @@
 
 import inspect
 
-from assist.finance.accounts import interface as I
+from erastus.finance.accounts import interface as I
 
 FORBIDDEN = ("pay", "transfer", "send", "submit", "delete")
 PROTOCOLS = [I.AccountReader, I.CredentialStore, I.ReauthFlow]

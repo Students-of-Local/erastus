@@ -2,7 +2,7 @@
 map UntoCaesar line keys to ours.
 
 UntoCaesar golden returns live at <UntoCaesar>/tests/golden/2025/<case>/{input.json,expected.json}.
-Set ASSIST_UNTOCAESAR_DIR to the UntoCaesar checkout (default ~/Projects/UntoCaesar).
+Set ERASTUS_UNTOCAESAR_DIR to the UntoCaesar checkout (default ~/Projects/UntoCaesar).
 
 Usage: python3 -I tools/untocaesar_adapter.py <case_dir>   prints the converted facts as JSON.
 """
@@ -40,7 +40,7 @@ SCHC_EXPENSES = {
 
 
 def golden_dir() -> Path:
-    return Path(os.environ.get("ASSIST_UNTOCAESAR_DIR", DEFAULT_DIR)) / "tests" / "golden" / "2025"
+    return Path(os.environ.get("ERASTUS_UNTOCAESAR_DIR", DEFAULT_DIR)) / "tests" / "golden" / "2025"
 
 
 def _v(node, default=None):

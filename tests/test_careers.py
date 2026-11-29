@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from assist.careers import engine as E
-from assist.careers.data import load
-from assist.careers.export import export
-from assist.careers.tools import TOOLS
-from assist.core.registry import by_name
+from erastus.careers import engine as E
+from erastus.careers.data import load
+from erastus.careers.export import export
+from erastus.careers.tools import TOOLS
+from erastus.core.registry import by_name
 
 FIX = Path(__file__).parent / "fixtures" / "careers"
 TODAY = date(2026, 11, 27)
@@ -253,8 +253,8 @@ def test_case20_export_no_overwrite(tmp_path):
     assert export(MD, "r", overwrite=True, home=tmp_path)["ok"]
 
 
-def test_case20_tool_uses_assist_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASSIST_HOME", str(tmp_path))
+def test_case20_tool_uses_erastus_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("ERASTUS_HOME", str(tmp_path))
     out = TOOL["career_export"].call({"resume_markdown": MD, "path": "jobs/resume"}, {})
     assert out["docx"] == str(tmp_path / "careers" / "jobs" / "resume.docx")
 
@@ -312,7 +312,7 @@ def test_interview_lists_fixed_questions():
 
 def test_no_long_dashes_in_careers_files():
     root = Path(__file__).parent.parent
-    files = [*sorted((root / "src/assist/careers").rglob("*.*")), root / "docs/SPEC-careers.md", Path(__file__),
+    files = [*sorted((root / "src/erastus/careers").rglob("*.*")), root / "docs/SPEC-careers.md", Path(__file__),
              *sorted(FIX.glob("*"))]
     for f in files:
         if f.suffix in (".py", ".toml", ".md", ".txt"):

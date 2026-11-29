@@ -1,6 +1,6 @@
 # SPEC: aid (student aid and Pennsylvania benefits)
 
-Package `assist.finance.aid`, tool prefix `aid_`, toolset `assist-aid`, session key `aid`.
+Package `erastus.finance.aid`, tool prefix `aid_`, toolset `erastus-aid`, session key `aid`.
 Every case in section 4 is a test in `tests/test_aid.py`; each test docstring starts with its
 case id and names the document and page.
 
@@ -45,7 +45,7 @@ anyone qualifies.
 | fns_wic_tool | USDA FNS, WIC Eligibility Tool | https://www.fns.usda.gov/wic/eligibility-tool | WIC apply link |
 | fns_meals_apply | USDA FNS, applying for school meals | https://www.fns.usda.gov/cn/applying-free-and-reduced-price-school-meals | School meals apply link |
 
-Figures live in `src/assist/finance/aid/data/*.toml`, each table with `src` and `at`.
+Figures live in `src/erastus/finance/aid/data/*.toml`, each table with `src` and `at`.
 
 ## 2. Rules
 

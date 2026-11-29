@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from assist.finance.taxes import facts as F
-from assist.finance.taxes.extract import LINE_KINDS, SPECS, coerce, form_kind, merge, schema_for, split_documents
+from erastus.finance.taxes import facts as F
+from erastus.finance.taxes.extract import LINE_KINDS, SPECS, coerce, form_kind, merge, schema_for, split_documents
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -89,7 +89,7 @@ def test_merge():
     assert F.validate(f) == []
 
 
-from assist.finance.taxes.extract import LIST_KINDS, coverage, keep, line_coverage, read_form, verify  # noqa: E402
+from erastus.finance.taxes.extract import LIST_KINDS, coverage, keep, line_coverage, read_form, verify  # noqa: E402
 
 IGNORE = {"employer", "payer", "school", "student", "work_municipality"}
 
@@ -166,7 +166,7 @@ def test_verify_never_builds_amounts_from_dates():
 
 
 def test_tax_read_document_tool_records_forms_and_stops_on_unread():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
 
     by = {t.name: t for t in T.TOOLS}
     s: dict = {}
@@ -183,7 +183,7 @@ def test_tax_read_document_tool_records_forms_and_stops_on_unread():
     assert by["tax_read_document"].call({"text": "SSA-1099: box 5 net benefits 7,000.00."}, s)["saved"] == "SSA-1099"
 
 
-from assist.finance.taxes.extract import about_me_plan, has_amounts, residence_problem  # noqa: E402
+from erastus.finance.taxes.extract import about_me_plan, has_amounts, residence_problem  # noqa: E402
 
 
 def test_about_me_plan():
@@ -215,7 +215,7 @@ def test_has_amounts_ignores_dates():
 
 
 # Rule 16: birth dates by position, dependent kind by words.
-from assist.finance.taxes.extract import about_me_problems, date_roles  # noqa: E402
+from erastus.finance.taxes.extract import about_me_problems, date_roles  # noqa: E402
 
 MFJ = "Married filing jointly. Me: born May 1, 1987. My husband: born December 9, 1989. Our son Eli, born March 3, 2017, lives with us."
 
@@ -271,7 +271,7 @@ def test_same_day_birth_dates_keep_both_roles():
 
 
 def test_tax_add_dependent_guards_rule_17():
-    from assist.finance.taxes.tools import TOOLS
+    from erastus.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
     by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1987-05-01", "spouse_dob": "1989-12-09", "text": "Married filing jointly. Me: born 1987-05-01. Wife: born 1989-12-09. Our son Eli, born 2017-03-03, and my mother Dora, born 1960-05-05, live with us."}, s)
@@ -296,7 +296,7 @@ def test_after_self_ends_at_spouse_date():
 
 
 def test_fully_read_rule_19():
-    from assist.finance.taxes.extract import fully_read, inventions
+    from erastus.finance.taxes.extract import fully_read, inventions
     used = [{"educator_expenses_taxpayer": 340.0}]
     assert fully_read(used, "I spent $340 of my own money on classroom supplies in 2025 and have the receipts.")
     assert not fully_read(used, "I spent $340 on supplies and two hundred on books.")
@@ -310,7 +310,7 @@ def test_date_inside_words_rule_5():
 
 
 def test_labels_rule_20():
-    from assist.finance.taxes.extract import label_problems as L
+    from erastus.finance.taxes.extract import label_problems as L
     it = "Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. Cash gifts to charity 2,000.00."
     assert L("deductions", {"real_estate_tax": 38500.0, "mortgage_interest": 9000.0, "charity_cash": 2000.0}, it)[1] == []
     assert L("deductions", {"real_estate_tax": 9000.0, "mortgage_interest": 38500.0}, it) == ({"mortgage_interest": 9000.0, "real_estate_tax": 38500.0}, [])
@@ -324,7 +324,7 @@ def test_labels_rule_20():
 
 
 def test_every_amount_must_be_read_rule_10():
-    from assist.finance.taxes.extract import unread_amounts
+    from erastus.finance.taxes.extract import unread_amounts
     line = "Gross receipts 2,400.00. Expenses: supplies 3,900.00, advertising 400.00."
     assert unread_amounts([{"gross_receipts": 2400.0}], line) == [3900.0, 400.0]
     assert unread_amounts([{"gross_receipts": 2400.0, "supplies": 3900.0, "advertising": 400.0}], line) == []
@@ -338,7 +338,7 @@ def test_every_amount_must_be_read_rule_10():
 
 
 def test_checked_text_tools_rule_22():
-    from assist.finance.taxes.tools import TOOLS
+    from erastus.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
     by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1982-01-27", "text": "Single, born January 27, 1982, no dependents."}, s)
@@ -372,7 +372,7 @@ def test_before_variants_keep_the_unchecked_tools():
 
 
 def test_status_from_words_rule_23():
-    from assist.finance.taxes.extract import status_from_words, status_problems
+    from erastus.finance.taxes.extract import status_from_words, status_problems
     assert status_from_words("Single parent, head of household, born September 9, 1988.") == "hoh"
     assert status_from_words("We're married filing jointly.") == "mfj"
     assert status_from_words("Filing status mfj. Me: born March 1, 1958.") == "mfj"
@@ -401,7 +401,7 @@ def test_bare_years_are_not_amounts_rule_25():
 
 
 def test_plain_amounts_count_rule_26():
-    from assist.finance.taxes.extract import fully_read, unread_amounts
+    from erastus.finance.taxes.extract import fully_read, unread_amounts
     assert unread_amounts([], "I gave 500 to our church.") == [500.0]
     assert unread_amounts([], "Our two children, ages 10 and 8, lived with us.") == []
     assert unread_amounts([], "1098 mortgage interest statement, two 1099-NECs, PA 529 plan; I worked 400 hours.") == []
@@ -410,7 +410,7 @@ def test_plain_amounts_count_rule_26():
 
 
 def test_checked_tools_report_a_moved_amount_rule_27():
-    from assist.finance.taxes.tools import TOOLS
+    from erastus.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
     by["tax_start"].call({"filing_status": "mfj", "taxpayer_dob": "1980-06-30", "spouse_dob": "1982-02-14", "text": "Married filing jointly. Me: born June 30, 1980. Wife: born February 14, 1982. No dependents."}, s)
@@ -422,7 +422,7 @@ def test_checked_tools_report_a_moved_amount_rule_27():
 
 
 def test_slash_dates_and_spouse_by_nearest_word_rule_16():
-    from assist.finance.taxes.extract import about_me_plan, date_roles
+    from erastus.finance.taxes.extract import about_me_plan, date_roles
     assert date_roles("Married filing jointly. Me: born 2/16/2002. Spouse: born May 2, 1998.", False, False)["me"] == "2002-02-16"
     r = date_roles("My wife and I file a joint return. I was born 5/12/2001 and my wife was born March 25, 1968.", False, False)
     assert (r["me"], r["spouse_me"]) == ("2001-05-12", "1968-03-25")
@@ -430,7 +430,7 @@ def test_slash_dates_and_spouse_by_nearest_word_rule_16():
 
 
 def test_about_me_coverage_rules_28_29():
-    from assist.finance.taxes.extract import about_me_coverage
+    from erastus.finance.taxes.extract import about_me_coverage
     assert about_me_coverage("I'm unmarried, head of household. My son Hope was born 1/26/2009.", 0)
     assert about_me_coverage("Single. I was born in 1985 and my birthday is in spring.", 0)[0].startswith("a date in the text was not read")
     assert about_me_coverage("Married filing jointly, both born in 1991 (me April 12, 1991; my husband August 20, 1991).", 0) == []
@@ -439,7 +439,7 @@ def test_about_me_coverage_rules_28_29():
 
 
 def test_counts_must_be_stated_rule_30():
-    from assist.finance.taxes.extract import verify
+    from erastus.finance.taxes.extract import verify
     line = "box 8 at least half-time checked. I've never claimed an education credit and have no drug felony."
     obj, problems = verify("f1098t_notes", {"aotc_years_claimed": 7}, line)
     assert "aotc_years_claimed" not in obj and problems
@@ -450,13 +450,13 @@ def test_counts_must_be_stated_rule_30():
 
 
 def test_label_after_amount_rule_31():
-    from assist.finance.taxes.extract import label_problems
+    from erastus.finance.taxes.extract import label_problems
     obj, problems = label_problems("business", {"supplies": 1920, "advertising": 337}, "For my side business I spent $1,920.00 on supplies and 337 on advertising.")
     assert problems == [] and obj == {"supplies": 1920, "advertising": 337}
 
 
 def test_small_labeled_amounts_count_rule_32():
-    from assist.finance.taxes.extract import unread_amounts
+    from erastus.finance.taxes.extract import unread_amounts
     line = "Gross receipts 2,400.00. Expenses: supplies 300.00, advertising 70."
     assert unread_amounts([{"gross_receipts": 2400, "supplies": 300}], line) == [70.0]
     assert unread_amounts([{"gross_receipts": 2400, "supplies": 300, "advertising": 70}], line) == []
@@ -465,15 +465,15 @@ def test_small_labeled_amounts_count_rule_32():
 
 
 def test_repeated_summands_rule_10():
-    from assist.finance.taxes.extract import unread_amounts, verify
+    from erastus.finance.taxes.extract import unread_amounts, verify
     line = "IRS estimated payments: 246 in April, 246 in June, $246.00 in September and $246 in January."
     assert verify("payments", {"federal_estimated": 984}, line)[0] == {"federal_estimated": 984}
     assert unread_amounts([{"federal_estimated": 984}], line) == []
 
 
 def test_owner_from_the_words_before_the_amount_rule_33():
-    from assist.finance.taxes import tools as T
-    from assist.finance.taxes.extract import owner_problems
+    from erastus.finance.taxes import tools as T
+    from erastus.finance.taxes.extract import owner_problems
     one = "I put 6,995.00 into Owen's PA 529 account."
     _, problems = owner_problems("pa", {"contributions_529": [{"owner": "spouse", "beneficiary": "Owen", "amount": 6995}]}, one)
     assert problems
@@ -487,7 +487,7 @@ def test_owner_from_the_words_before_the_amount_rule_33():
 
 
 def test_shipped_tools_check_the_household_against_the_words_rule_34():
-    from assist.finance.taxes.tools import TOOLS
+    from erastus.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     start, add = by["tax_start"].call, by["tax_add_dependent"].call
     words = "My wife and I file a joint return. I was born 5/12/2001 and my wife was born March 25, 1968. Our kids: Sam (born July 23, 2015) and Ivy (born 2019-02-02)."
@@ -512,7 +512,7 @@ def test_shipped_tools_check_the_household_against_the_words_rule_34():
 
 
 def test_1098t_answers_are_checked_rule_34():
-    from assist.finance.taxes.tools import TOOLS
+    from erastus.finance.taxes.tools import TOOLS
     by = {t.name: t for t in TOOLS}
     s = {}
     by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "2004-01-01", "text": "Single, born 2004-01-01."}, s)
@@ -531,7 +531,7 @@ def test_1098t_answers_are_checked_rule_34():
 
 
 def test_payment_labels_need_a_payment_word_rule_36():
-    from assist.finance.taxes.extract import label_problems, verify
+    from erastus.finance.taxes.extract import label_problems, verify
     salt = "Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. Cash gifts to charity 2,000.00."
     for kind, obj, line in [("payments", {"pa_estimated": 38500}, salt),
                             ("payments", {"federal_estimated": 2000}, "I paid 2,000.00 in federal student loan interest."),
@@ -545,7 +545,7 @@ def test_payment_labels_need_a_payment_word_rule_36():
 
 
 def test_mine_or_my_spouses_field_rule_33():
-    from assist.finance.taxes.extract import owner_problems
+    from erastus.finance.taxes.extract import owner_problems
     line = "I paid local estimated tax of 500.00 and my husband paid 300.00."
     assert owner_problems("payments", {"local_estimated_taxpayer": 500, "local_estimated_spouse": 300}, line)[1] == []
     obj, problems = owner_problems("payments", {"local_estimated_spouse": 500, "local_estimated_taxpayer": 300}, line)
@@ -553,7 +553,7 @@ def test_mine_or_my_spouses_field_rule_33():
 
 
 def test_spec_rows_rules_30_32_33_35_36():
-    from assist.finance.taxes import extract as X
+    from erastus.finance.taxes import extract as X
     assert not X.count_stated("months_lived", 2, "ivy was born december 2, 2019 and lived with us.")
     two = "I gave 500 to church and 500 to the food bank."
     assert X.unread_amounts([{"charity_cash": 500}], two) == [500]
@@ -563,7 +563,7 @@ def test_spec_rows_rules_30_32_33_35_36():
 
 
 def test_code_reads_a_plainly_labeled_line_rule_37():
-    from assist.finance.taxes.extract import agrees, code_reading
+    from erastus.finance.taxes.extract import agrees, code_reading
     assert code_reading("I spent $340 of my own money on classroom supplies in 2025 and have the receipts.") == ("deductions", {"educator_expenses_taxpayer": 340})
     assert code_reading("Property tax on my house and a lake cottage in Pennsylvania: 38,500.00. 1098 mortgage interest 9,000.00. "
                         "Cash gifts to charity 2,000.00.") == ("deductions", {"real_estate_tax": 38500, "mortgage_interest": 9000, "charity_cash": 2000})
@@ -587,13 +587,13 @@ def test_code_reads_a_plainly_labeled_line_rule_37():
 
 
 def test_plain_amount_before_a_comma_counts_rule_32():
-    from assist.finance.taxes.extract import unread_amounts
+    from erastus.finance.taxes.extract import unread_amounts
     assert unread_amounts([], "Church 500, church 300.") == [500, 300]
     assert unread_amounts([], "I gave 12,345.00 in all.") == [12345]
 
 
 def test_form_numbers_only_beside_form_words_rule_32():
-    from assist.finance.taxes.extract import unread_amounts
+    from erastus.finance.taxes.extract import unread_amounts
     assert unread_amounts([], "Side business: revenue 1,684.00; supplies 529; ads $342.00.") == [1684, 529, 342]
     assert unread_amounts([], "I gave 529 to church.") == [529]
     for line in ["I got two 1099 forms.", "I file a 1040 every year.", "Form 709 was filed.", "1098 mortgage interest statement"]:
@@ -601,7 +601,7 @@ def test_form_numbers_only_beside_form_words_rule_32():
 
 
 def test_shipped_errors_offer_the_code_reading_rule_37():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
     tool = next(t for t in T.TOOLS if t.name == "tax_set_deductions")
     session: dict = {}
     out = tool.handler({"charity_cash": 340, "text": "I spent $340 of my own money on classroom supplies in 2025 and have the receipts."}, session)
@@ -610,7 +610,7 @@ def test_shipped_errors_offer_the_code_reading_rule_37():
 
 
 def test_amount_use_and_business_words_rule_38():
-    from assist.finance.taxes.extract import amount_use_problems, label_problems
+    from erastus.finance.taxes.extract import amount_use_problems, label_problems
     line = "1098 mortgage interest 9,000.00."
     assert amount_use_problems([("deductions", {"mortgage_interest": 9000})], line) == []
     assert amount_use_problems([("deductions", {"mortgage_interest": 9000}), ("business", {"interest_mortgage": 9000})], line)
@@ -627,18 +627,18 @@ def test_amount_use_and_business_words_rule_38():
 
 
 def test_small_amount_five_words_from_its_label_rule_32():
-    from assist.finance.taxes.extract import amount_use_problems, unread_amounts
+    from erastus.finance.taxes.extract import amount_use_problems, unread_amounts
     line = "I teach and spent 78 of my own money on classroom supplies in 2025."
     assert unread_amounts([], line) == [78]
     assert amount_use_problems([("deductions", {"educator_expenses_taxpayer": 78})], line) == []
 
 
 def test_forms_come_only_through_code_rule_39():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
     by = {t.name: t for t in T.TOOLS}
     assert not set(T.MANUAL_FORM_TOOLS) & set(by)
     assert set(T.MANUAL_FORM_TOOLS) <= {t.name for t in T.ALL_TOOLS}  # kept for the frozen v0 and v1 evals
-    assert "tax_add_w2" not in (ROOT / "src/assist/finance/taxes/SKILL.md").read_text()
+    assert "tax_add_w2" not in (ROOT / "src/erastus/finance/taxes/SKILL.md").read_text()
     # pa-sp-partial on the 1.7B v4 run: one W-2 entered twice was a prepared return with doubled wages
     s = {}
     assert by["tax_start"].call({"filing_status": "single", "taxpayer_dob": "1991-04-12", "text": "Single, born April 12, 1991."}, s)["ok"]
@@ -655,8 +655,8 @@ def test_forms_come_only_through_code_rule_39():
 
 
 def test_a_yes_is_stated_not_negated_rule_41():
-    from assist.finance.taxes import tools as T
-    from assist.finance.taxes.extract import states_true
+    from erastus.finance.taxes import tools as T
+    from erastus.finance.taxes.extract import states_true
     for key, text, want in [("can_be_claimed", "Nobody can claim me as a dependent.", False),
                             ("can_be_claimed", "I claim my two sons.", False),
                             ("can_be_claimed", "My parents claim me as a dependent.", True),
@@ -678,7 +678,7 @@ def test_a_yes_is_stated_not_negated_rule_41():
 
 
 def test_nothing_the_person_wrote_is_left_out_rule_42():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
     by = {t.name: t for t in T.TOOLS}
     about = "Single, born 1990-01-01."
     w2 = "W-2 from Acme: box 1 wages 33,820.00; box 16 state wages 33,820.00."
@@ -704,7 +704,7 @@ def test_nothing_the_person_wrote_is_left_out_rule_42():
 
 
 def test_a_reworded_text_gets_the_closest_real_line_rule_40():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
     by = {t.name: t for t in T.TOOLS}
     line = ("Single parent, head of household, born September 9, 1988. Two sons live with me all year, both with SSNs: "
             "Theo born January 20, 2016, and Max born August 3, 2021.")
@@ -718,7 +718,7 @@ def test_a_reworded_text_gets_the_closest_real_line_rule_40():
 
 
 def test_one_form_per_read_rule_43():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
     by = {t.name: t for t in T.TOOLS}
     a = "W-2 from UPMC Hamot (mine): box 1 wages 61,240.00; box 2 federal income tax withheld 5,200.00."
     b = "W-2 from Erie Insurance (my spouse's): box 1 wages 43,530.00; box 2 federal income tax withheld 3,900.00."
@@ -736,7 +736,7 @@ def test_one_form_per_read_rule_43():
 
 
 def test_starting_keeps_what_was_read_rule_44():
-    from assist.finance.taxes import tools as T
+    from erastus.finance.taxes import tools as T
     by = {t.name: t for t in T.TOOLS}
     about = "Single, born 1990-01-01."
     w2 = "W-2 from Acme: box 1 wages 33,820.00; box 16 state wages 33,820.00."

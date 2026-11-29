@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "evals/tax"), str(ROOT / "tools")]
 import make_cases as MC  # noqa: E402
-from assist.finance.taxes.engine import compute  # noqa: E402
+from erastus.finance.taxes.engine import compute  # noqa: E402
 
 MONTHS = MC.MONTHS
 KIDS = ["Ava", "Ben", "Cora", "Dane", "Eli", "Faye", "Gus", "Hope", "Ivy", "Jude", "Kai", "Lena", "Max", "Nora",

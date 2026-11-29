@@ -4,7 +4,7 @@ Each golden input.json is converted to this engine's facts by tools/untocaesar_a
 prepared case every line UntoCaesar prints must equal ours (a line we leave blank counts as 0,
 SPEC rule 8). For a refused case we must refuse with a matching reason, or the difference is a
 documented scope difference in docs/EVALS-oracles.md. Skips when the UntoCaesar checkout is absent
-(set ASSIST_UNTOCAESAR_DIR).
+(set ERASTUS_UNTOCAESAR_DIR).
 """
 
 import sys
@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 import untocaesar_adapter as U  # noqa: E402
 
-from assist.finance.taxes import tables, yeardata  # noqa: E402
-from assist.finance.taxes.engine import compute  # noqa: E402
+from erastus.finance.taxes import tables, yeardata  # noqa: E402
+from erastus.finance.taxes.engine import compute  # noqa: E402
 
 GOLDEN = U.golden_dir()
 pytestmark = pytest.mark.skipif(not GOLDEN.is_dir(), reason=f"UntoCaesar golden cases not found at {GOLDEN}")

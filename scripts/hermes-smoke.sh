@@ -11,16 +11,16 @@ if [ ! -x "$HPY" ]; then  # hermes may be a shell wrapper (mise); look in the us
 fi
 [ -x "$HPY" ] || { echo "set HERMES_PY to the python inside the Hermes venv" >&2; exit 2; }
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
-mkdir -p "$H/plugins/assist"
-printf 'plugins:\n  enabled: [assist]\n' > "$H/config.yaml"
-printf 'name: assist\nversion: "0.1.0"\ndescription: "smoke test load"\n' > "$H/plugins/assist/plugin.yaml"
-printf 'from assist.hermes_plugin import register  # noqa: F401\n' > "$H/plugins/assist/__init__.py"
+mkdir -p "$H/plugins/erastus"
+printf 'plugins:\n  enabled: [erastus]\n' > "$H/config.yaml"
+printf 'name: erastus\nversion: "0.1.0"\ndescription: "smoke test load"\n' > "$H/plugins/erastus/plugin.yaml"
+printf 'from erastus.hermes_plugin import register  # noqa: F401\n' > "$H/plugins/erastus/__init__.py"
 HERMES_HOME=$H PYTHONPATH=$PWD/src "$HPY" - <<'PY'
 import json
 from hermes_cli import plugins as P
 P.discover_plugins(force=True)
 from tools.registry import registry
-from assist.core.registry import all_tools
+from erastus.core.registry import all_tools
 ours = {t.name for t in all_tools()}
 loaded = ours & set(registry.get_all_tool_names())
 assert loaded == ours, sorted(ours - loaded)

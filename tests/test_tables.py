@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 
-from assist.finance.taxes import tables
-from assist.finance.taxes.yeardata import load
+from erastus.finance.taxes import tables
+from erastus.finance.taxes.yeardata import load
 
 FIX = Path(__file__).parent / "fixtures"
 FED = load(2025).federal

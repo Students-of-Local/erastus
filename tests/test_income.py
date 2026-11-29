@@ -4,9 +4,9 @@ import copy
 
 import pytest
 
-from assist.core.registry import all_tools, by_name
-from assist.finance.income import engine as E
-from assist.finance.income import tools as T
+from erastus.core.registry import all_tools, by_name
+from erastus.finance.income import engine as E
+from erastus.finance.income import tools as T
 
 TOOLS = by_name(T.TOOLS)
 

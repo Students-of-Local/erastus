@@ -3,9 +3,9 @@
 import json
 import re
 
-from assist import hermes_plugin
-from assist.core.registry import all_tools
-from assist.finance.taxes import facts as F
+from erastus import hermes_plugin
+from erastus.core.registry import all_tools
+from erastus.finance.taxes import facts as F
 
 
 class FakeCtx:

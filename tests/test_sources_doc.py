@@ -19,7 +19,7 @@ def test_sources_doc_is_current():
 
 
 def test_every_source_has_title_and_https_url():
-    for path in (ROOT / "src/assist").rglob("*.toml"):
+    for path in (ROOT / "src/erastus").rglob("*.toml"):
         for key, s in (tomllib.loads(path.read_text()).get("sources") or {}).items():
             assert s.get("title"), f"{path.name}:{key}"
             url = s.get("url", "")

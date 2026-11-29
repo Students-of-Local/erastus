@@ -14,7 +14,7 @@ else
   [ -d .venv ] || "$PY" -m venv .venv
   .venv/bin/python -m pip install -q -e . pytest
 fi
-echo "installed: $(.venv/bin/python -c 'import assist; print(assist.NAME, assist.__version__)')"
+echo "installed: $(.venv/bin/python -c 'import erastus; print(erastus.NAME, erastus.__version__)')"
 if [ "${1:-}" = "--hermes" ]; then
   if command -v pipx >/dev/null 2>&1; then
     pipx inject hermes-agent -e "$PWD"
@@ -25,7 +25,7 @@ if [ "${1:-}" = "--hermes" ]; then
   cat <<'MSG'
 Hermes: enable the plugin by adding this to ~/.hermes/config.yaml, then restart Hermes.
   plugins:
-    enabled: [assist]
-Skills load as assist:taxes, assist:budgeting, assist:debts, assist:careers and so on.
+    enabled: [erastus]
+Skills load as erastus:taxes, erastus:budgeting, erastus:debts, erastus:careers and so on.
 MSG
 fi

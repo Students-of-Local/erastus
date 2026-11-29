@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from assist.finance.taxes.engine import compute
+from erastus.finance.taxes.engine import compute
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = sorted((ROOT / "evals/tax/cases").glob("*.json"))

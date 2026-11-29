@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools")]
-from assist.finance.taxes.engine import compute  # noqa
+from erastus.finance.taxes.engine import compute  # noqa
 import untocaesar_adapter as U  # noqa
 
 SCORED = ["f1040.11a", "f1040.15", "f1040.16", "f1040.24", "f1040.27a", "f1040.28", "f1040.34", "f1040.37",

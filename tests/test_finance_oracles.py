@@ -9,8 +9,8 @@ an independent month-by-month loop on seeded random inputs, and by published wor
 import random
 from decimal import ROUND_HALF_UP, Decimal, getcontext
 
-from assist.finance.debts import engine as DE
-from assist.finance.savings import engine as SE
+from erastus.finance.debts import engine as DE
+from erastus.finance.savings import engine as SE
 
 getcontext().prec = 40
 

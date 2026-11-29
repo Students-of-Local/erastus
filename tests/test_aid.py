@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from assist.core.registry import by_name
-from assist.finance.aid import benefits as B
-from assist.finance.aid import guide as G
-from assist.finance.aid import sai as S
-from assist.finance.aid import tools as T
+from erastus.core.registry import by_name
+from erastus.finance.aid import benefits as B
+from erastus.finance.aid import guide as G
+from erastus.finance.aid import sai as S
+from erastus.finance.aid import tools as T
 
 FIX = Path(__file__).parent / "fixtures" / "aid"
 TOOLS = by_name(T.TOOLS)

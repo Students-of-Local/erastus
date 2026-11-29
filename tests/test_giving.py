@@ -2,9 +2,9 @@
 
 import pytest
 
-from assist.core.registry import by_name
-from assist.finance.giving import engine as E
-from assist.finance.giving import tools as T
+from erastus.core.registry import by_name
+from erastus.finance.giving import engine as E
+from erastus.finance.giving import tools as T
 
 TOOLS = by_name(T.TOOLS)
 
