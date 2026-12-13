@@ -31,8 +31,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-DEFAULT_DIR = ("/tmp/claude-1000/-home-baney75--t3-scratch-2026-11-27-you-are-building-the-financial-978c9401/"
-               "56de6e1c-638f-43f4-ad3d-4b62e933f03b/scratchpad/src/ots/x/OpenTaxSolver2025_23.07_linux64")
+DEFAULT_DIR = str(Path.home() / ".local/share/erastus/ots/OpenTaxSolver2025_23.07_linux64")
 BINARIES = ("US_1040_Sched_C", "US_1040_Sched_SE", "US_1040", "f8812", "PA_40")
 
 STATUS = {"single": "Single", "mfj": "Married/Joint", "mfs": "Married/Sep", "hoh": "Head_of_House", "qss": "Widow(er)"}

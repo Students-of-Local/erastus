@@ -1,0 +1,25 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install package and pytest
+        run: python3 -m pip install --no-build-isolation --no-deps -e . && python3 -m pip install pytest
+      - name: Run unit tests
+        run: python3 -m pytest -q --ignore=tests/test_generated_cases.py --ignore=tests/test_oracle_ots.py --ignore=tests/test_oracle_untocaesar.py
+
+  privacy:
+    uses: Students-of-Local/.github/.github/workflows/public-privacy-gate.yml@main
