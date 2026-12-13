@@ -45,6 +45,7 @@ Skills load as `erastus:taxes`, `erastus:budgeting`, and so on. `scripts/hermes-
 | `savings` | Projections under assumptions the person picks, college goal math, kids' accounts compared, and PA 529 deduction. |
 | `aid` | Federal Pell Grant and FAFSA Student Aid Index estimates from published formulas, PA State Grant rules and deadlines, scholarship search terms, FTC scholarship and grant scam checks, and Pennsylvania benefit screens (SNAP, WIC, school meals, LIHEAP heating grants, CHIP, Medicaid) against published income limits. Never applies for anything. |
 | `careers` | Resume and cover letter keywords, coverage, ATS lint, honest bullets, and `.txt` and `.docx` export. |
+| `law` | Personal and household legal preparation: residential lease/tenant checklists, FDCPA/FCRA consumer disputes, contract issue spotters, small-claims evidence packets, estate-prep worksheets, and primary statute/case lookup (`lss`). Prepares only; never practices law or files. |
 | `accounts` | Interface only: a future read-only account reader. No tools yet. |
 
 ## Docs

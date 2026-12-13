@@ -27,7 +27,7 @@ class FakeCtx:
 def test_plugin_registers_tools_and_skills():
     ctx = FakeCtx()
     hermes_plugin.register(ctx)
-    assert "tax_compute" in ctx.tools and "taxes" in ctx.skills
+    assert "tax_compute" in ctx.tools and "taxes" in ctx.skills and "law" in ctx.skills
     assert len(ctx.tools) == len(all_tools())
 
 
